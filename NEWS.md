@@ -1,9 +1,15 @@
-centerline 0.3.0 (unreleased)
+centerline 0.3.0
 =========================
 
   * In our `sf` [benchmarks](https://centerline.anatolii.nz/articles/benchmarks.html),
     `cnt_path()` was about 7× faster than in 0.2.5 and `cnt_path_guess()`
     was 8× faster on 91 polygons.
+
+### BREAKING CHANGES
+
+  * `cnt_skeleton()` and the `geom_cnt()` family no longer accept `method`.
+    Remove `method = "voronoi"` from existing calls. Voronoi is now the
+    only supported algorithm; straight skeletons are no longer available.
 
 ### NEW FEATURES
 
@@ -28,8 +34,7 @@ centerline 0.3.0 (unreleased)
 ### UPDATES
 
   * Skeleton routing and anchor graphs now use igraph directly; the
-    dependency on sfnetworks has been removed. Public geometry APIs are
-    unchanged.
+    dependency on sfnetworks has been removed.
 
 centerline 0.2.5 (2026-03-12)
 =========================
