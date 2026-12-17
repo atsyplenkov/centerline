@@ -76,21 +76,14 @@ skeleton_graph_build <- function(
   from <- as.integer(endpoint_ids[c(TRUE, FALSE)])
   to <- as.integer(endpoint_ids[c(FALSE, TRUE)])
 
-  n_nodes <- length(key_unique)
   # First-occurrence coordinates for each unique key.
   first_idx <- match(key_unique, keys_all)
   node_x <- xs[first_idx]
   node_y <- ys[first_idx]
 
   graph <- igraph::graph_from_edgelist(cbind(from, to), directed = FALSE)
-  # Ensure isolated-node-free graphs still report full vertex count when
-  # edgelist max id equals n_nodes (always true here).
-  if (igraph::vcount(graph) < n_nodes) {
-    graph <- igraph::add_vertices(graph, n_nodes - igraph::vcount(graph))
-  }
-
+  # Graph edge order matches g$edges, so epaths index edges and weights.
   igraph::E(graph)$weight <- weight
-  igraph::E(graph)$edge_id <- seq_along(weight)
 
   node_geom <- geos::geos_make_point(node_x, node_y, crs = crs)
   node_tree <- geos::geos_strtree(node_geom)
@@ -154,13 +147,7 @@ skeleton_graph_paths <- function(g, from, to) {
     }
   )
 
-  lapply(sp$epath, function(e) {
-    if (length(e) == 0L) {
-      integer()
-    } else {
-      as.integer(igraph::E(g$graph)$edge_id[e])
-    }
-  })
+  lapply(sp$epath, as.integer)
 }
 
 skeleton_graph_path_line <- function(g, epath) {

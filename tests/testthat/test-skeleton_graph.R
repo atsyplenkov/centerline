@@ -103,7 +103,7 @@ test_that("edge weights equal GEOS lengths", {
 test_that("parallel edges keep both geometries and select shorter epath", {
   short <- geos::as_geos_geometry("LINESTRING(0 0, 1 0)")
   long <- geos::as_geos_geometry("LINESTRING(0 0, 0 1, 1 1, 1 0)")
-  lines <- c(short, long)
+  lines <- c(long, short)
   g <- skeleton_graph_build(lines)
 
   expect_equal(as.integer(igraph::ecount(g$graph)), 2L)
@@ -113,7 +113,7 @@ test_that("parallel edges keep both geometries and select shorter epath", {
   from <- skeleton_graph_nearest_nodes(g, geos::as_geos_geometry("POINT(0 0)"))
   to <- skeleton_graph_nearest_nodes(g, geos::as_geos_geometry("POINT(1 0)"))
   epath <- skeleton_graph_paths(g, from, to)[[1]]
-  expect_equal(length(epath), 1L)
+  expect_identical(epath, which.min(g$edges$weight))
 
   path_line <- skeleton_graph_path_line(g, epath)
   expect_equal(
