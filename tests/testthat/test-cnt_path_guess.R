@@ -49,6 +49,27 @@ test_that("single edges are routes and closed loops lack terminals", {
   expect_error(cnt_skeleton(geos::as_geos_geometry("POLYGON EMPTY")), "empty")
 })
 
+test_that("cnt_path_guess ignores components without a terminal pair", {
+  polygon <- geos::as_geos_geometry("POLYGON ((0 0,100 0,100 10,0 10,0 0))")
+  skeleton <- geos::as_geos_geometry(paste0(
+    "MULTILINESTRING ((1 2,2 2),",
+    "(10 1,90 1,90 3,10 3,10 1),",
+    "(10 1,5 1))"
+  ))
+  expected <- geos::as_geos_geometry("LINESTRING (1 2,2 2)")
+
+  path <- cnt_path_guess(polygon, skeleton, return_geos = TRUE)
+
+  expect_length(path, 1L)
+  expect_true(geos::geos_equals(path, expected))
+
+  separate <- geos::as_geos_geometry(paste0(
+    "MULTILINESTRING ((1 1,3 1,3 3,1 3,1 1),(1 1,0 1),",
+    "(10 1,90 1,90 3,10 3,10 1),(10 1,5 1))"
+  ))
+  expect_error(cnt_path_guess(polygon, separate), "two connected terminal")
+})
+
 test_that("multipart results retain the attributes of each source feature", {
   polygons <- sf::st_sf(
     id = c(5L, 7L),

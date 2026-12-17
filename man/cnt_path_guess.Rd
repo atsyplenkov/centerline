@@ -40,9 +40,10 @@ One \code{LINESTRING} per polygon part, in the same spatial class as
 its source feature when the output class supports attributes.
 }
 \description{
-On each skeleton, select the terminal node with the lowest weighted
-closeness, then follow the shortest path to its most distant reachable
-terminal. This heuristic does not guarantee the graph diameter.
+Among terminals that can reach another terminal on the same skeleton,
+select the one with the lowest weighted closeness. Follow the shortest
+path to its most distant reachable terminal. This heuristic does not
+guarantee the graph diameter.
 }
 \details{
 Additional arguments, including \code{anchors}, are only used when

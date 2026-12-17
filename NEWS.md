@@ -13,6 +13,8 @@ centerline 0.3.0 (unreleased)
 
   * `cnt_path()` now reports when start and end points cannot be connected
     through the skeleton graph instead of passing an empty path to GEOS.
+  * `cnt_path_guess()` ignores disconnected components with fewer than two
+    terminals when choosing a route.
 
 ### UPDATES
 

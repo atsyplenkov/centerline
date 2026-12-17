@@ -233,12 +233,12 @@ path_plot <- ggplot() +
 
 <br>
 
-And what if we don’t know the starting and ending locations? What if we
-just want to place our label accurately in the middle of our polygon? In
-this case, one may find the `cnt_path_guess` function useful. It returns
-the line connecting the most distant points, i.e., the polygon’s length.
-Such an approach is used in limnology for measuring [lake
-lengths](https://www.lakescientist.com/lake-shape/), for example.
+If you don’t know the start and end points, `cnt_path_guess()` can
+estimate a centerline for placing a label. It starts at the skeleton
+terminal with the lowest weighted closeness among those that can reach
+another terminal, then follows the shortest path to the farthest
+reachable terminal. This heuristic does not guarantee the longest
+shortest path through the skeleton.
 
 ``` r
 lake_centerline <- cnt_path_guess(lake, keep = 1)

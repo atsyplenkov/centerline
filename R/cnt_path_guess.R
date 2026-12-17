@@ -1,8 +1,9 @@
 #' Guess a polygon's centerline
 #'
-#' On each skeleton, select the terminal node with the lowest weighted
-#' closeness, then follow the shortest path to its most distant reachable
-#' terminal. This heuristic does not guarantee the graph diameter.
+#' Among terminals that can reach another terminal on the same skeleton,
+#' select the one with the lowest weighted closeness. Follow the shortest
+#' path to its most distant reachable terminal. This heuristic does not
+#' guarantee the graph diameter.
 #'
 #' @param input An `sf`, `sfc`, `SpatVector` or `geos_geometry` polygon object.
 #' @param skeleton `NULL` (default) or [cnt_skeleton()] output, with one
@@ -111,12 +112,22 @@ cnt_path_guess_master <- function(skeleton_geos) {
     stop("The skeleton needs at least two terminal nodes.")
   }
 
+  membership <- igraph::components(g$graph)$membership
+  terminal_components <- membership[terminal_ids]
+  counts <- tabulate(terminal_components)
+  terminal_ids <- terminal_ids[counts[terminal_components] >= 2L]
+  if (!length(terminal_ids)) {
+    stop("The skeleton needs two connected terminal nodes.")
+  }
+
   closeness <- igraph::closeness(
     g$graph,
     vids = terminal_ids,
     weights = g$edges$weight
   )
   source <- terminal_ids[which.min(closeness)]
+  # Ignore unreachable terminals outside the source component.
+  terminal_ids <- terminal_ids[membership[terminal_ids] == membership[source]]
   # Materialize just the winning route, not every path from the source.
   distances <- igraph::distances(
     g$graph,
@@ -124,10 +135,6 @@ cnt_path_guess_master <- function(skeleton_geos) {
     to = terminal_ids,
     weights = g$edges$weight
   )
-  distances[!is.finite(distances)] <- 0
-  if (!any(distances > 0)) {
-    stop("The skeleton needs two connected terminal nodes.")
-  }
   target <- terminal_ids[which.max(distances)]
   path <- skeleton_graph_paths(g, from = source, to = target)
   skeleton_graph_path_line(g, path[[1]])
