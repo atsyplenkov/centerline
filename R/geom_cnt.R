@@ -1,17 +1,47 @@
-centerline_layer_data <- function(data, keep, simplify) {
+group_polygon_parts <- function(polygons) {
+  check_polygons(polygons)
+  multi <- which(geos::geos_num_geometries(polygons) > 1L)
+  if (!length(multi)) {
+    return(polygons)
+  }
+
+  hulls <- geos::geos_concave_hull_of_polygons(
+    polygons[multi],
+    ratio = 0.5,
+    is_tight = FALSE
+  )
+  # The polygon hull can leave distant islands disconnected. The vertex
+  # hull connects them so the skeleton still yields one path per feature.
+  separate <- geos::geos_num_geometries(hulls) > 1L
+  if (any(separate)) {
+    hulls[separate] <- geos::geos_concave_hull(
+      polygons[multi[separate]],
+      ratio = 0.5
+    )
+  }
+  polygons[multi] <- hulls
+  polygons
+}
+
+centerline_layer_data <- function(data, keep, simplify, as_group) {
   # Capture the layer settings now, even when ggplot supplies data at build time.
+  checkmate::assert_flag(as_group)
   force(keep)
   checkmate::assert_flag(simplify)
   extract <- function(data) {
     checkmate::assert_class(data, "sf")
-    paths <- cnt_path_guess(data, keep = keep)
-    if (simplify) {
-      sf::st_geometry(paths) <- paths |>
-        geos::as_geos_geometry() |>
-        geos_ksmooth() |>
-        sf::st_as_sfc()
+    polygons <- geos::as_geos_geometry(data)
+    if (as_group) {
+      polygons <- group_polygon_parts(polygons)
     }
-    paths
+    paths <- cnt_path_guess(polygons, keep = keep)
+    if (simplify) {
+      paths <- geos_ksmooth(paths)
+    }
+    cbind(
+      sf::st_as_sf(paths),
+      part_attributes(sf::st_drop_geometry(data), polygons)
+    )
   }
 
   if (is.null(data)) {
@@ -49,10 +79,15 @@ centerline_layer_data <- function(data, keep, simplify) {
 #' @param simplify logical, if \code{TRUE} (default) then the
 #' centerline will be smoothed with [smoothr::smooth_ksmooth()]
 #'
+#' @param as_group If `TRUE`, draw one centerline per `sf` row. For each
+#' multipart polygon, the path follows a concave hull and may cross gaps
+#' between parts. Combine islands into one `MULTIPOLYGON` per label first.
+#' By default (`FALSE`), each polygon part gets its own centerline.
+#' @param keep Boundary detail factor (0.05-5.0; see [cnt_skeleton()]).
+#' Defaults to 2 for grouped layers to densify long hull edges, otherwise 0.5.
+#'
 #' @param ... Other arguments passed on to [ggplot2::layer()]. See
 #' [ggplot2::geom_sf()] for details.
-#'
-#' @inheritParams cnt_skeleton
 #'
 #' @inheritSection ggplot2::geom_sf CRS
 #' @inheritSection ggplot2::geom_sf Combining sf layers and regular geoms
@@ -92,13 +127,14 @@ geom_cnt <- function(
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  keep = 0.5,
+  keep = if (as_group) 2 else 0.5,
   simplify = TRUE,
+  as_group = FALSE,
   ...
 ) {
   check_package("ggplot2")
 
-  data_centerline <- centerline_layer_data(data, keep, simplify)
+  data_centerline <- centerline_layer_data(data, keep, simplify, as_group)
 
   ggplot2::geom_sf(
     mapping = mapping,
@@ -121,10 +157,10 @@ geom_cnt <- function(
 #' @param simplify logical, if \code{TRUE} (default) then the
 #' centerline will be smoothed with [smoothr::smooth_ksmooth()]
 #'
-#' @inheritParams cnt_skeleton
 #' @param data An `sf` object containing polygons. If `NULL`, the layer uses
 #' the `sf` data supplied to [ggplot2::ggplot()].
 #' @inheritParams geomtextpath::geom_textsf
+#' @inheritParams geom_cnt
 #'
 #' @details
 #' ## Aesthetics
@@ -198,6 +234,21 @@ geom_cnt <- function(
 #'     simplify = TRUE
 #'   ) +
 #' theme_void()
+#'
+#' # One label spanning two islands in a single feature
+#' islands <- st_sf(
+#'   name = "Twin Islands",
+#'   geometry = st_as_sfc(
+#'     paste0(
+#'       "MULTIPOLYGON (((0 0, 4 0, 4 2, 0 2, 0 0)), ",
+#'       "((7 0, 11 0, 11 2, 7 2, 7 0)))"
+#'     )
+#'   )
+#' )
+#' ggplot(islands) +
+#'   geom_sf() +
+#'   geom_cnt_text(aes(label = name), as_group = TRUE) +
+#'   theme_void()
 #' }
 #'
 geom_cnt_text <- function(
@@ -208,13 +259,14 @@ geom_cnt_text <- function(
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  keep = 0.5,
+  keep = if (as_group) 2 else 0.5,
   simplify = TRUE,
+  as_group = FALSE,
   ...
 ) {
   check_package("geomtextpath")
 
-  data_centerline <- centerline_layer_data(data, keep, simplify)
+  data_centerline <- centerline_layer_data(data, keep, simplify, as_group)
 
   # Call geomtextpath::geom_textsf() with the transformed data
   geomtextpath::geom_textsf(
@@ -232,7 +284,6 @@ geom_cnt_text <- function(
 
 #' @export
 #' @rdname geom_cnt_text
-#' @inheritParams cnt_skeleton
 geom_cnt_label <- function(
   mapping = ggplot2::aes(),
   data = NULL,
@@ -241,13 +292,14 @@ geom_cnt_label <- function(
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  keep = 0.5,
+  keep = if (as_group) 2 else 0.5,
   simplify = TRUE,
+  as_group = FALSE,
   ...
 ) {
   check_package("geomtextpath")
 
-  data_centerline <- centerline_layer_data(data, keep, simplify)
+  data_centerline <- centerline_layer_data(data, keep, simplify, as_group)
 
   # Call geomtextpath::geom_textsf() with the transformed data
   geomtextpath::geom_labelsf(

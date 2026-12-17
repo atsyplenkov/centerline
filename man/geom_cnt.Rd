@@ -12,8 +12,9 @@ geom_cnt(
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  keep = 0.5,
+  keep = if (as_group) 2 else 0.5,
   simplify = TRUE,
+  as_group = FALSE,
   ...
 )
 }
@@ -39,11 +40,16 @@ See \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}
 \item{inherit.aes}{If \code{FALSE}, overrides the default aesthetics,
 rather than combining with them. See \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}
 
-\item{keep}{numeric, boundary detail factor (0.05-5.0; default 0.5).
-See Details.}
+\item{keep}{Boundary detail factor (0.05-5.0; see \code{\link[=cnt_skeleton]{cnt_skeleton()}}).
+Defaults to 2 for grouped layers to densify long hull edges, otherwise 0.5.}
 
 \item{simplify}{logical, if \code{TRUE} (default) then the
 centerline will be smoothed with \code{\link[smoothr:smooth_ksmooth]{smoothr::smooth_ksmooth()}}}
+
+\item{as_group}{If \code{TRUE}, draw one centerline per \code{sf} row. For each
+multipart polygon, the path follows a concave hull and may cross gaps
+between parts. Combine islands into one \code{MULTIPOLYGON} per label first.
+By default (\code{FALSE}), each polygon part gets its own centerline.}
 
 \item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{ggplot2::layer()}}. See
 \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}

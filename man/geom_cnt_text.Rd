@@ -13,8 +13,9 @@ geom_cnt_text(
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  keep = 0.5,
+  keep = if (as_group) 2 else 0.5,
   simplify = TRUE,
+  as_group = FALSE,
   ...
 )
 
@@ -26,8 +27,9 @@ geom_cnt_label(
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  keep = 0.5,
+  keep = if (as_group) 2 else 0.5,
   simplify = TRUE,
+  as_group = FALSE,
   ...
 )
 }
@@ -65,11 +67,16 @@ rather than combining with them. This is most useful for helper functions
 that define both data and aesthetics and shouldn't inherit behaviour from
 the default plot specification, e.g. \code{\link[ggplot2:borders]{borders()}}.}
 
-\item{keep}{numeric, boundary detail factor (0.05-5.0; default 0.5).
-See Details.}
+\item{keep}{Boundary detail factor (0.05-5.0; see \code{\link[=cnt_skeleton]{cnt_skeleton()}}).
+Defaults to 2 for grouped layers to densify long hull edges, otherwise 0.5.}
 
 \item{simplify}{logical, if \code{TRUE} (default) then the
 centerline will be smoothed with \code{\link[smoothr:smooth_ksmooth]{smoothr::smooth_ksmooth()}}}
+
+\item{as_group}{If \code{TRUE}, draw one centerline per \code{sf} row. For each
+multipart polygon, the path follows a concave hull and may cross gaps
+between parts. Combine islands into one \code{MULTIPOLYGON} per label first.
+By default (\code{FALSE}), each polygon part gets its own centerline.}
 
 \item{...}{
   Arguments passed on to \code{\link[geomtextpath:geom_textpath]{geom_textpath}}, \code{\link[geomtextpath:geom_labelpath]{geom_labelpath}}
@@ -184,6 +191,21 @@ ggplot() +
     simplify = TRUE
   ) +
 theme_void()
+
+# One label spanning two islands in a single feature
+islands <- st_sf(
+  name = "Twin Islands",
+  geometry = st_as_sfc(
+    paste0(
+      "MULTIPOLYGON (((0 0, 4 0, 4 2, 0 2, 0 0)), ",
+      "((7 0, 11 0, 11 2, 7 2, 7 0)))"
+    )
+  )
+)
+ggplot(islands) +
+  geom_sf() +
+  geom_cnt_text(aes(label = name), as_group = TRUE) +
+  theme_void()
 }
 \dontshow{\}) # examplesIf}
 }

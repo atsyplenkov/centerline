@@ -3,6 +3,9 @@ centerline 0.3.0 (unreleased)
 
 ### NEW FEATURES
 
+  * `geom_cnt()`, `geom_cnt_text()` and `geom_cnt_label()` now accept
+    `as_group = TRUE` to draw one path across the parts of each multipart
+    polygon, for example to label an island chain (#18).
   * `cnt_skeleton(anchors = ...)` attaches exact boundary terminals so
     `cnt_path()` can start and end at supplied boundary points with zero
     endpoint distance. Voronoi anchors are preserved as exact ring vertices
