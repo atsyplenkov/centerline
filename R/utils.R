@@ -44,28 +44,6 @@ geos_ksmooth_master <- function(input) {
   geos::geos_make_linestring(m[, 1], m[, 2], crs = crs)
 }
 
-# Reverse lines if needed ------------------------------------------------
-# Check if we need to reverse the lines
-reverse_lines_if_needed <- function(lines_list_geos, end_point) {
-  start_centerline <- geos::geos_point_start(lines_list_geos[[1]])
-  end_centerline <- geos::geos_point_end(lines_list_geos[[1]])
-  end_geos <- geos::as_geos_geometry(end_point)
-
-  start_tail <- geos::geos_distance(end_geos, start_centerline)
-  end_tail <- geos::geos_distance(end_geos, end_centerline)
-
-  if (start_tail < end_tail) {
-    lines_list_geos |>
-      lapply(geos::geos_reverse) |>
-      lapply(geos::geos_make_collection) |>
-      lapply(geos::geos_line_merge)
-  } else {
-    lines_list_geos |>
-      lapply(geos::geos_make_collection) |>
-      lapply(geos::geos_line_merge)
-  }
-}
-
 # Outer nodes of the skeleton --------------------------------------------
 # Faster alternative to igraph::centr_betw()
 find_outer_nodes <- function(skeleton_geos) {

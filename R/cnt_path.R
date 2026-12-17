@@ -2,7 +2,7 @@
 #'
 #' @param skeleton an output from [centerline::cnt_skeleton()] function
 #' @param start_point one or more starting points. It should be of the same
-#' class as the \code{skeleton} parameter
+#' spatial class and CRS as the \code{skeleton} parameter.
 #' @param end_point one ending point of the same class as \code{skeleton} and
 #' \code{start_point} parameters.
 #'
@@ -38,8 +38,9 @@
 #' globally connected. If any requested route is empty, [cnt_path()] stops
 #' without returning partial paths.
 #'
-#' @return a list of \code{sf}, \code{sfc}, \code{SpatVector}
-#' or \code{geos_geometry} class objects of a \code{LINESTRING} geometry
+#' @return An object of the same spatial class as `skeleton`, with one
+#' `LINESTRING` per start point, oriented towards the snapped end point.
+#' Start point attributes are retained.
 #'
 #' @export
 #'
@@ -133,6 +134,7 @@ cnt_path.sfc <- function(skeleton, start_point, end_point) {
   stopifnot(check_lines(skeleton))
   stopifnot(check_points(start_point))
   stopifnot(check_points(end_point))
+  check_same_class(skeleton, start_point, end_point)
 
   # Find the paths
   cnt_path_master(
@@ -151,25 +153,25 @@ cnt_path.SpatVector <- function(skeleton, start_point, end_point) {
   stopifnot(check_points(end_point))
   check_same_class(skeleton, start_point, end_point)
 
-  # Save CRS
-  crs <- terra::crs(skeleton)
-
-  start_sf <- sf::st_as_sf(start_point)
-
   # Find the paths
   cnt_path_master(
     skeleton_geos = terra_to_geos(skeleton),
     start_geos = terra_to_geos(start_point),
     end_geos = terra_to_geos(end_point)
   ) |>
-    wk::as_wkt() |>
-    as.character() |>
-    terra::vect(crs = crs) |>
-    cbind(sf::st_drop_geometry(start_sf))
+    geos_to_terra(terra::as.data.frame(start_point))
 }
 
 
 cnt_path_master <- function(skeleton_geos, start_geos, end_geos) {
+  for (points in list(start_geos, end_geos)) {
+    if (!length(points) || anyNA(points) || any(geos::geos_is_empty(points))) {
+      stop("Start and end points must be non-empty.")
+    }
+    if (!wk::wk_crs_equal(wk::wk_crs(skeleton_geos), wk::wk_crs(points))) {
+      stop("Skeleton and points must use the same CRS.")
+    }
+  }
   g <- skeleton_graph_build(skeleton_geos, crs = wk::wk_crs(skeleton_geos))
 
   start_nodes <- skeleton_graph_nearest_nodes(g, start_geos)
@@ -198,13 +200,14 @@ cnt_path_master <- function(skeleton_geos, start_geos, end_geos) {
     )
   }
 
-  lines_list_geos <- lapply(edge_paths, function(epath) {
-    skeleton_graph_path_line(g, epath)
+  # GEOS chooses the orientation of each merged path independently.
+  target <- g$nodes$geom[end_nodes]
+  lines <- lapply(edge_paths, function(epath) {
+    line <- skeleton_graph_path_line(g, epath)
+    if (geos::geos_equals(geos::geos_point_start(line), target)) {
+      return(geos::geos_reverse(line))
+    }
+    line
   })
-
-  # Check if we need to reverse the lines
-  rev_lines_list <- reverse_lines_if_needed(lines_list_geos, end_geos)
-
-  # Return paths binded together as GEOS geometry
-  do.call(c, rev_lines_list)
+  do.call(c, lines)
 }

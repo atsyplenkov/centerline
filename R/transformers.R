@@ -28,10 +28,12 @@ terra_to_geos <- function(input) {
 }
 
 # GEOS to terra transformer
-geos_to_terra <- function(input) {
-  wk_input <- wk::as_wkt(input)
-
-  terra::vect(as.character(wk_input), crs = wk::wk_crs(wk_input)$wkt)
+geos_to_terra <- function(input, attributes = NULL) {
+  result <- terra::vect(sf::st_as_sf(input))
+  if (length(attributes)) {
+    result <- cbind(result, attributes)
+  }
+  result
 }
 
 # geos_geometry polygon to matrix of coordinates

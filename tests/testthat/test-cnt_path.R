@@ -1,3 +1,28 @@
+test_that("cnt_path accepts attribute-free SpatVector points (#26)", {
+  skip_if_not_installed("terra")
+  f <- system.file("extdata/example.gpkg", package = "centerline")
+  polygon <- terra::vect(f, layer = "polygon")
+  crs <- terra::crs(polygon)
+  start <- terra::vect(cbind(1830873.184, 5453788.226), crs = crs)
+  end <- terra::vect(cbind(1830880.845, 5453788.908), crs = crs)
+  path <- cnt_path(cnt_skeleton(polygon), start, end)
+
+  expect_equal(dim(path), c(1, 0))
+  expect_true(terra::same.crs(path, polygon))
+  expect_gt(terra::perim(path), 0)
+})
+
+test_that("each route runs from its own start to the common end", {
+  lines <- sf::st_as_sfc("MULTILINESTRING ((0 0,1 0),(1 0,2 0))", crs = 3857)
+  starts <- sf::st_as_sfc(c("POINT (0 0)", "POINT (2 0)"), crs = 3857)
+  end <- sf::st_as_sfc("POINT (1 0)", crs = 3857)
+  paths <- geos::as_geos_geometry(cnt_path(lines, starts, end))
+  expect_true(all(geos::geos_equals(geos::geos_point_start(paths), starts)))
+  expect_true(all(geos::geos_equals(geos::geos_point_end(paths), end)))
+  expect_error(cnt_path(lines, starts, sf::st_transform(end, 4326)), "CRS")
+  expect_error(cnt_path(lines, starts, sf::st_as_sf(end)), "same class")
+})
+
 test_that("cnt_path handles 'terra' geometries", {
   skip_if_not_installed("terra")
 
@@ -494,7 +519,6 @@ test_that("cnt_path returns exact ordered endpoints for anchored skeletons", {
 })
 
 
-
 migration_geom_close <- function(actual, baseline_wkb, baseline_length) {
   tol <- max(1e-3, 1e-6 * baseline_length)
   actual_len <- as.numeric(geos::geos_length(actual))
@@ -507,7 +531,11 @@ migration_geom_close <- function(actual, baseline_wkb, baseline_length) {
   if (!equal_exact) {
     # Allow reverse orientation of the whole path
     equal_rev <- tryCatch(
-      isTRUE(geos::geos_equals_exact(actual, geos::geos_reverse(baseline), tol)),
+      isTRUE(geos::geos_equals_exact(
+        actual,
+        geos::geos_reverse(baseline),
+        tol
+      )),
       error = function(e) FALSE
     )
     if (!equal_rev) {
@@ -522,9 +550,11 @@ test_that("cnt_path free and anchored routes match graph-migration baseline", {
   baseline <- readRDS(test_path("fixtures/graph-migration-baseline.rds"))
   f <- system.file("extdata/example.gpkg", package = "centerline")
   p <- geos::as_geos_geometry(sf::st_read(f, layer = "polygon", quiet = TRUE))
-  pts <- geos::as_geos_geometry(
-    sf::st_read(f, layer = "polygon_points", quiet = TRUE)
-  )
+  pts <- geos::as_geos_geometry(sf::st_read(
+    f,
+    layer = "polygon_points",
+    quiet = TRUE
+  ))
   b <- geos::geos_boundary(p)
   a <- pts[geos::geos_equals(geos::geos_intersection(b, pts), pts)][1:2]
 
@@ -550,4 +580,3 @@ test_that("cnt_path free and anchored routes match graph-migration baseline", {
     baseline$lengths[["anchored_path"]]
   )
 })
-

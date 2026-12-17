@@ -7,14 +7,11 @@ check_package <- function(package) {
 
 # Check that all objects share the same class
 check_same_class <- function(obj1, obj2, obj3) {
-  class1 <- class(obj1)
-  class2 <- class(obj2)
-  class3 <- class(obj3)
-
-  class_check <- base::identical(class1, class2) &&
-    base::identical(class1, class3)
-
-  if (!class_check) {
+  family <- spatial_container_family(obj1)
+  if (
+    family != spatial_container_family(obj2) ||
+      family != spatial_container_family(obj3)
+  ) {
     stop("All objects must share the same class.")
   }
 }

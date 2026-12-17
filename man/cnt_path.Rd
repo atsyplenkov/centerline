@@ -10,14 +10,15 @@ cnt_path(skeleton, start_point, end_point)
 \item{skeleton}{an output from \code{\link[=cnt_skeleton]{cnt_skeleton()}} function}
 
 \item{start_point}{one or more starting points. It should be of the same
-class as the \code{skeleton} parameter}
+spatial class and CRS as the \code{skeleton} parameter.}
 
 \item{end_point}{one ending point of the same class as \code{skeleton} and
 \code{start_point} parameters.}
 }
 \value{
-a list of \code{sf}, \code{sfc}, \code{SpatVector}
-or \code{geos_geometry} class objects of a \code{LINESTRING} geometry
+An object of the same spatial class as \code{skeleton}, with one
+\code{LINESTRING} per start point, oriented towards the snapped end point.
+Start point attributes are retained.
 }
 \description{
 Find the shortest path between start and end points within a polygon
