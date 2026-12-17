@@ -4,23 +4,19 @@
 \alias{cnt_skeleton}
 \title{Create a skeleton of a closed polygon object}
 \usage{
-cnt_skeleton(input, keep = 0.5, method = "voronoi", anchors = NULL)
+cnt_skeleton(input, keep = 0.5, anchors = NULL)
 }
 \arguments{
 \item{input}{\code{sf}, \code{sfc}, \code{SpatVector}, or
 \code{geos_geometry} polygons object}
 
-\item{keep}{numeric, proportion of points to retain (0.05-5.0; default 0.5).
-See Details.}
-
-\item{method}{character, either \code{"voronoi"} (default) or
-\code{"straight"}, or just the first letter \code{"v"} or \code{"s"}.
+\item{keep}{numeric, boundary detail factor (0.05-5.0; default 0.5).
 See Details.}
 
 \item{anchors}{\code{NULL} (default) or boundary \code{POINT} geometries of
 the same spatial class and CRS as \code{input}. When supplied, each point
 must lie on exactly one polygon-part boundary (exterior or hole ring). With
-\code{method = "voronoi"} and \code{keep < 1}, accepted anchors are injected
+\code{keep < 1}, accepted anchors are injected
 as exact exterior/hole ring vertices before protected simplification so they
 participate in \code{geos_unique_points()} as Voronoi sites (the achieved
 vertex count may exceed the nominal \code{keep} density). Connector
@@ -64,31 +60,25 @@ resulting skeleton would potentially be more accurate.
 }
 
 \subsection{Skeleton method}{
-\itemize{
-\item If \code{method = "voronoi"} (default), the skeleton will be generated
+
+The skeleton is generated
 using the \code{\link[geos:geos_voronoi_edges]{geos::geos_voronoi_edges()}} function. This is application of the
 Voronoi diagram algorithm (Voronoi, 1908).
 A Voronoi diagram partitions space into regions based on the distance to
 the polygon's vertices. The edges of these
 cells form a network of lines (skeletons) that represent
 the structure of the polygon while preserving its overall shape.
-\item If \code{method = "straight"}, the skeleton will be generated
-using the \code{\link[raybevel:skeletonize]{raybevel::skeletonize()}} function. See
-\url{https://www.tylermw.com/posts/rayverse/raybevel-introduction.html}
-}
 }
 
 \subsection{Boundary anchors}{
 
 When \code{anchors} is supplied, each accepted boundary point is matched to
 the original unnested polygon-part boundary first. For
-\code{method = "voronoi"} and \code{keep < 1}, those anchors are then
+\code{keep < 1}, those anchors are then
 injected as exact ring vertices and the polygon is simplified with those
 vertices protected, so Voronoi generation, clipping, coverage tests, and
 connector construction all share one prepared domain. With
-\code{keep >= 1}, or with \code{method = "straight"}, the ordinary skeleton
-is still built from the (uninjected) polygon under the existing
-\code{keep}/\code{method} behavior and anchors attach only by connector.
+\code{keep >= 1}, anchors attach only by connector.
 Candidate junctions are scored among the nearest skeleton junctions (by
 planar Euclidean distance and turn angle; use projected coordinates when
 that ranking must be spatially meaningful). A full chord to a pre-existing

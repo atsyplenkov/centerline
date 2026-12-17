@@ -14,7 +14,6 @@ geom_cnt_text(
   show.legend = NA,
   inherit.aes = TRUE,
   keep = 0.5,
-  method = c("voronoi", "straight"),
   simplify = TRUE,
   ...
 )
@@ -28,7 +27,6 @@ geom_cnt_label(
   show.legend = NA,
   inherit.aes = TRUE,
   keep = 0.5,
-  method = c("voronoi", "straight"),
   simplify = TRUE,
   ...
 )
@@ -79,11 +77,7 @@ rather than combining with them. This is most useful for helper functions
 that define both data and aesthetics and shouldn't inherit behaviour from
 the default plot specification, e.g. \code{\link[ggplot2:borders]{borders()}}.}
 
-\item{keep}{numeric, proportion of points to retain (0.05-5.0; default 0.5).
-See Details.}
-
-\item{method}{character, either \code{"voronoi"} (default) or
-\code{"straight"}, or just the first letter \code{"v"} or \code{"s"}.
+\item{keep}{numeric, boundary detail factor (0.05-5.0; default 0.5).
 See Details.}
 
 \item{simplify}{logical, if \code{TRUE} (default) then the
@@ -199,7 +193,6 @@ ggplot() +
     aes(label = "Lake Ohau"),
     linecolor = NA, # disable line drawing
     size = 10,
-    method = "s",
     simplify = TRUE
   ) +
 theme_void()

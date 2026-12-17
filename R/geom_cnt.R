@@ -1,6 +1,15 @@
-# TODO:
-# Update documentation to use ggplot2::geom_sf() instead of ggplot2::layer()
-# as soon as ggplot2 4.0.0 is released
+plot_centerlines <- function(data, keep, simplify) {
+  checkmate::assert_class(data, "sf")
+  checkmate::assert_flag(simplify)
+  paths <- cnt_path_guess(data, keep = keep)
+  if (simplify) {
+    sf::st_geometry(paths) <- paths |>
+      geos::as_geos_geometry() |>
+      geos_ksmooth() |>
+      sf::st_as_sfc()
+  }
+  paths
+}
 
 #' Plot centerline with ggplot2
 #'
@@ -75,33 +84,12 @@ geom_cnt <- function(
   show.legend = NA,
   inherit.aes = TRUE,
   keep = 0.5,
-  method = c("voronoi", "straight"),
   simplify = TRUE,
   ...
 ) {
   check_package("ggplot2")
 
-  # Check if the input data is an sf object
-  checkmate::assert_class(data, "sf")
-  check_polygons(data)
-  checkmate::assert_logical(simplify)
-
-  data_centerline_geos <- cnt_path_guess(
-    input = data,
-    keep = keep,
-    method = method,
-    return_geos = TRUE
-  )
-
-  if (simplify) {
-    check_package("smoothr")
-    data_centerline <- geos_ksmooth(data_centerline_geos) |>
-      sf::st_as_sf() |>
-      cbind(sf::st_drop_geometry(data))
-  } else {
-    data_centerline <- sf::st_as_sf(data_centerline_geos) |>
-      cbind(sf::st_drop_geometry(data))
-  }
+  data_centerline <- plot_centerlines(data, keep, simplify)
 
   ggplot2::geom_sf(
     mapping = mapping,
@@ -196,7 +184,6 @@ geom_cnt <- function(
 #'     aes(label = "Lake Ohau"),
 #'     linecolor = NA, # disable line drawing
 #'     size = 10,
-#'     method = "s",
 #'     simplify = TRUE
 #'   ) +
 #' theme_void()
@@ -211,33 +198,12 @@ geom_cnt_text <- function(
   show.legend = NA,
   inherit.aes = TRUE,
   keep = 0.5,
-  method = c("voronoi", "straight"),
   simplify = TRUE,
   ...
 ) {
   check_package("geomtextpath")
 
-  # Check if the input data is an sf object
-  checkmate::assert_class(data, "sf")
-  check_polygons(data)
-  checkmate::assert_logical(simplify)
-
-  data_centerline_geos <- cnt_path_guess(
-    input = data,
-    keep = keep,
-    method = method,
-    return_geos = TRUE
-  )
-
-  if (simplify) {
-    check_package("smoothr")
-    data_centerline <- geos_ksmooth(data_centerline_geos) |>
-      sf::st_as_sf() |>
-      cbind(sf::st_drop_geometry(data))
-  } else {
-    data_centerline <- sf::st_as_sf(data_centerline_geos) |>
-      cbind(sf::st_drop_geometry(data))
-  }
+  data_centerline <- plot_centerlines(data, keep, simplify)
 
   # Call geomtextpath::geom_textsf() with the transformed data
   geomtextpath::geom_textsf(
@@ -265,33 +231,12 @@ geom_cnt_label <- function(
   show.legend = NA,
   inherit.aes = TRUE,
   keep = 0.5,
-  method = c("voronoi", "straight"),
   simplify = TRUE,
   ...
 ) {
   check_package("geomtextpath")
 
-  # Check if the input data is an sf object
-  checkmate::assert_class(data, "sf")
-  check_polygons(data)
-  checkmate::assert_logical(simplify)
-
-  data_centerline_geos <- cnt_path_guess(
-    input = data,
-    keep = keep,
-    method = method,
-    return_geos = TRUE
-  )
-
-  if (simplify) {
-    check_package("smoothr")
-    data_centerline <- geos_ksmooth(data_centerline_geos) |>
-      sf::st_as_sf() |>
-      cbind(sf::st_drop_geometry(data))
-  } else {
-    data_centerline <- sf::st_as_sf(data_centerline_geos) |>
-      cbind(sf::st_drop_geometry(data))
-  }
+  data_centerline <- plot_centerlines(data, keep, simplify)
 
   # Call geomtextpath::geom_textsf() with the transformed data
   geomtextpath::geom_labelsf(

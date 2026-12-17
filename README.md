@@ -319,10 +319,6 @@ centerline_plot <-
     package is to propose a workflow to extract channel bank metrics,
     and as a part of that workflow, centerline extraction was
     implemented.
-  - [raybevel](https://github.com/tylermorganwall/raybevel) - Provides a
-    way to generate **straight** skeletons of polygons. This approach is
-    implemented in the `cnt_skeleton(method = "straight")` function of
-    the current package.
 - 🐍 Python:
   - [centerline](https://github.com/fitodic/centerline/tree/master)
     library

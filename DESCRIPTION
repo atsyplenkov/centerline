@@ -31,8 +31,7 @@ Suggests:
     testthat (>= 3.0.0),
     geomtextpath (>= 0.1.5),
     terra (>= 1.7),
-    ggplot2 (>= 3.1.0),
-    raybevel (>= 0.2.0)
+    ggplot2 (>= 3.1.0)
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

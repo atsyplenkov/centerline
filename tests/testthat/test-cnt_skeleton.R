@@ -85,7 +85,6 @@ test_that("cnt_skeleton returns same class as input with the same CRS and
   expect_error(cnt_skeleton(polygon_geos, keep = "a"))
   expect_error(cnt_skeleton(polygon_geos, keep = -10))
   expect_error(cnt_skeleton(polygon_geos, keep = 10))
-  expect_error(cnt_skeleton(polygon_geos, method = "a"))
 })
 
 test_that("'keep' parameter affects the output", {
@@ -192,70 +191,6 @@ test_that("cnt_skeleton returns the same amount of 'MULTILINESTRING' geometries
     sf::st_drop_geometry(result_sf),
     sf::st_drop_geometry(shapes)
   )
-})
-
-test_that("cnt_skeleton generates straight skeletons", {
-  skip_if_not_installed("raybevel")
-
-  shapes <- sf::st_read(
-    system.file("extdata/example.gpkg", package = "centerline"),
-    layer = "shapes",
-    quiet = TRUE
-  ) |>
-    geos::as_geos_geometry()
-
-  shape_no_hole <- shapes[1]
-  shape_w_hole <- shapes[89]
-
-  result_no_hole <- cnt_skeleton(shape_no_hole, method = "straight")
-  result_w_hole <- cnt_skeleton(shape_w_hole, method = "straight")
-
-  # Check class
-  expect_s3_class(result_no_hole, c("geos_geometry"))
-  expect_s3_class(result_w_hole, c("geos_geometry"))
-
-  # Check crs
-  expect_identical(sf::st_crs(result_no_hole), sf::st_crs(shape_no_hole))
-  expect_identical(sf::st_crs(result_w_hole), sf::st_crs(shape_w_hole))
-
-  # Test that all skeletons are created without errors
-  # With keep parameter varying from 0 to 1
-  list_no_hole <- lapply(seq(0.1, 1, by = 0.1), function(x) {
-    tryCatch(
-      cnt_skeleton(shape_no_hole, keep = x, method = "straight"),
-      error = \(e) NA
-    )
-  })
-  list_w_hole <- lapply(seq(0.1, 1, by = 0.1), function(x) {
-    tryCatch(
-      cnt_skeleton(shape_w_hole, keep = x, method = "straight"),
-      error = \(e) NA
-    )
-  })
-
-  # Estimate lengths
-  lengths_w_hole <- vapply(
-    list_w_hole,
-    geos::geos_length,
-    FUN.VALUE = numeric(1)
-  )
-  lengths_no_hole <- vapply(
-    list_no_hole,
-    geos::geos_length,
-    FUN.VALUE = numeric(1)
-  )
-
-  # Check that all paths are not NA
-  expect_true(!anyNA(list_no_hole))
-  expect_true(!anyNA(list_w_hole))
-
-  # Check that first length is smaller than the median and last is larger
-  expect_true(lengths_no_hole[1] < median(lengths_no_hole))
-  expect_true(lengths_w_hole[1] < median(lengths_w_hole))
-
-  # Expect warning, when keep > 1
-  expect_warning(cnt_skeleton(shape_w_hole, keep = 1.1, method = "straight"))
-  expect_warning(cnt_skeleton(shape_no_hole, keep = 1.1, method = "straight"))
 })
 
 # Boundary anchors --------------------------------------------------------
@@ -678,21 +613,6 @@ test_that("anchors attach per unnested polygon part for multi inputs", {
   )
 })
 
-test_that("straight skeleton accepts the same anchors contract", {
-  skip_if_not_installed("raybevel")
-  polygon <- geos::as_geos_geometry("POLYGON ((0 0, 4 0, 4 2, 0 2, 0 0))")
-  anchors <- geos::as_geos_geometry(c("POINT (0 1)", "POINT (4 1)"))
-  sk <- cnt_skeleton(polygon, keep = 1, method = "straight", anchors = anchors)
-  path <- expect_no_warning(cnt_path(sk, anchors[1], anchors[2]))
-  expect_equal(geos::geos_distance(geos::geos_point_start(path), anchors[1]), 0)
-  expect_equal(geos::geos_distance(geos::geos_point_end(path), anchors[2]), 0)
-  aug <- skeleton_graph_info(sk)
-  for (i in seq_along(anchors)) {
-    d <- as.numeric(geos::geos_distance(anchors[i], aug$nodes))
-    expect_equal(unname(aug$degree[[which(d == 0)[[1]]]]), 1L)
-  }
-})
-
 # Protected Voronoi preparation ------------------------------------------
 
 protected_voronoi_fixture <- function(scale = 1) {
@@ -893,9 +813,11 @@ test_that("ordinary and anchored skeletons match graph-migration baseline", {
   baseline <- readRDS(test_path("fixtures/graph-migration-baseline.rds"))
   f <- system.file("extdata/example.gpkg", package = "centerline")
   p <- geos::as_geos_geometry(sf::st_read(f, layer = "polygon", quiet = TRUE))
-  pts <- geos::as_geos_geometry(
-    sf::st_read(f, layer = "polygon_points", quiet = TRUE)
-  )
+  pts <- geos::as_geos_geometry(sf::st_read(
+    f,
+    layer = "polygon_points",
+    quiet = TRUE
+  ))
   b <- geos::geos_boundary(p)
   a <- pts[geos::geos_equals(geos::geos_intersection(b, pts), pts)][1:2]
 
@@ -903,13 +825,25 @@ test_that("ordinary and anchored skeletons match graph-migration baseline", {
   anchored <- cnt_skeleton(p, keep = 1, anchors = a)
 
   for (item in list(
-    list(ordinary, baseline$ordinary_skeleton_wkb, baseline$lengths[["ordinary_skeleton"]]),
-    list(anchored, baseline$anchored_skeleton_wkb, baseline$lengths[["anchored_skeleton"]])
+    list(
+      ordinary,
+      baseline$ordinary_skeleton_wkb,
+      baseline$lengths[["ordinary_skeleton"]]
+    ),
+    list(
+      anchored,
+      baseline$anchored_skeleton_wkb,
+      baseline$lengths[["anchored_skeleton"]]
+    )
   )) {
     actual <- item[[1]]
     base_len <- item[[3]]
     tol <- max(1e-3, 1e-6 * base_len)
-    expect_equal(as.numeric(geos::geos_length(actual)), base_len, tolerance = tol)
+    expect_equal(
+      as.numeric(geos::geos_length(actual)),
+      base_len,
+      tolerance = tol
+    )
     base_geom <- geos::as_geos_geometry(item[[2]])
     equal_exact <- tryCatch(
       isTRUE(geos::geos_equals_exact(actual, base_geom, tol)),

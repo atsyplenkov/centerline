@@ -13,7 +13,6 @@ geom_cnt(
   show.legend = NA,
   inherit.aes = TRUE,
   keep = 0.5,
-  method = c("voronoi", "straight"),
   simplify = TRUE,
   ...
 )
@@ -40,11 +39,7 @@ See \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}
 \item{inherit.aes}{If \code{FALSE}, overrides the default aesthetics,
 rather than combining with them. See \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}
 
-\item{keep}{numeric, proportion of points to retain (0.05-5.0; default 0.5).
-See Details.}
-
-\item{method}{character, either \code{"voronoi"} (default) or
-\code{"straight"}, or just the first letter \code{"v"} or \code{"s"}.
+\item{keep}{numeric, boundary detail factor (0.05-5.0; default 0.5).
 See Details.}
 
 \item{simplify}{logical, if \code{TRUE} (default) then the

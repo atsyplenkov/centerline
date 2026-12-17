@@ -18,44 +18,21 @@ multipolygon_sf <- sf::st_read(
 )
 
 test_that("cnt_path_guess inherits params", {
-  skip_if_not_installed("raybevel")
-
   polygon <- polygon_sf
-  skeleton <- skeleton_sf
 
   result <- cnt_path_guess(polygon)
   result_keep1 <- cnt_path_guess(polygon, keep = 1)
-  result_straight <- cnt_path_guess(polygon, method = "straight")
-  result_straight_geos <- cnt_path_guess(
-    polygon,
-    method = "s",
-    return_geos = TRUE
-  )
 
   # All objects should be 'sf'
   expect_s3_class(result, "sf")
   expect_s3_class(result_keep1, "sf")
-  expect_s3_class(result_straight, "sf")
 
   # All geometries should be 'LINESTRING'
   expect_contains(get_geom_type(result), "LINESTRING")
   expect_contains(get_geom_type(result_keep1), "LINESTRING")
-  expect_contains(get_geom_type(result_straight), "LINESTRING")
 
-  ## Check classes and CRS of the GEOS geometry
-  expect_s3_class(result_straight_geos, c("geos_geometry"))
-  expect_contains(get_geom_type(result_straight_geos), "linestring")
-  expect_equal(wk::wk_crs(result_straight_geos), wk::wk_crs(polygon))
-
-  # Outputs are different
-  expect_false(identical(sf::st_length(result), sf::st_length(result_straight)))
-
-  # Expect errors and warnings
   expect_error(cnt_path_guess(polygon, keep = 10))
   expect_error(cnt_path_guess(polygon, keep = -1))
-  expect_error(cnt_path_guess(polygon, method = "asdf"))
-  expect_error(cnt_path_guess(polygon, keep = 1, method = "asdf"))
-  expect_warning(cnt_path_guess(polygon, method = "straight", keep = 1.1))
 })
 
 test_that("cnt_path_guess works with 'sf' geometries", {

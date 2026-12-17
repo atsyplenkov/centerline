@@ -14,6 +14,7 @@
 ^vignettes/articles$
 ^revdep$
 ^dev.R$
+^dev-straight\.R$
 ^codemeta\.json$
 ^Rplot\.pdf$
 ^jarl.toml$

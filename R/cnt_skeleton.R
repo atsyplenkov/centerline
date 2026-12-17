@@ -6,15 +6,12 @@
 #'
 #' @param input \code{sf}, \code{sfc}, \code{SpatVector}, or
 #' \code{geos_geometry} polygons object
-#' @param keep numeric, proportion of points to retain (0.05-5.0; default 0.5).
-#' See Details.
-#' @param method character, either \code{"voronoi"} (default) or
-#' \code{"straight"}, or just the first letter \code{"v"} or \code{"s"}.
+#' @param keep numeric, boundary detail factor (0.05-5.0; default 0.5).
 #' See Details.
 #' @param anchors \code{NULL} (default) or boundary \code{POINT} geometries of
 #' the same spatial class and CRS as \code{input}. When supplied, each point
 #' must lie on exactly one polygon-part boundary (exterior or hole ring). With
-#' \code{method = "voronoi"} and \code{keep < 1}, accepted anchors are injected
+#' \code{keep < 1}, accepted anchors are injected
 #' as exact exterior/hole ring vertices before protected simplification so they
 #' participate in \code{geos_unique_points()} as Voronoi sites (the achieved
 #' vertex count may exceed the nominal \code{keep} density). Connector
@@ -48,7 +45,7 @@
 #'  resulting skeleton would potentially be more accurate.
 #'
 #' ## Skeleton method
-#' - If \code{method = "voronoi"} (default), the skeleton will be generated
+#' The skeleton is generated
 #' using the [geos::geos_voronoi_edges()] function. This is application of the
 #' Voronoi diagram algorithm (Voronoi, 1908).
 #' A Voronoi diagram partitions space into regions based on the distance to
@@ -56,20 +53,14 @@
 #' cells form a network of lines (skeletons) that represent
 #' the structure of the polygon while preserving its overall shape.
 #'
-#' - If \code{method = "straight"}, the skeleton will be generated
-#' using the [raybevel::skeletonize()] function. See
-#' \url{https://www.tylermw.com/posts/rayverse/raybevel-introduction.html}
-#'
 #' ## Boundary anchors
 #' When \code{anchors} is supplied, each accepted boundary point is matched to
 #' the original unnested polygon-part boundary first. For
-#' \code{method = "voronoi"} and \code{keep < 1}, those anchors are then
+#' \code{keep < 1}, those anchors are then
 #' injected as exact ring vertices and the polygon is simplified with those
 #' vertices protected, so Voronoi generation, clipping, coverage tests, and
 #' connector construction all share one prepared domain. With
-#' \code{keep >= 1}, or with \code{method = "straight"}, the ordinary skeleton
-#' is still built from the (uninjected) polygon under the existing
-#' \code{keep}/\code{method} behavior and anchors attach only by connector.
+#' \code{keep >= 1}, anchors attach only by connector.
 #' Candidate junctions are scored among the nearest skeleton junctions (by
 #' planar Euclidean distance and turn angle; use projected coordinates when
 #' that ranking must be spatially meaningful). A full chord to a pre-existing
@@ -115,27 +106,16 @@
 #' ]
 #' anchored <- cnt_skeleton(polygon, keep = 1, anchors = anchors)
 #' plot(anchored)
-cnt_skeleton <- function(
-  input,
-  keep = 0.5,
-  method = "voronoi",
-  anchors = NULL
-) {
+cnt_skeleton <- function(input, keep = 0.5, anchors = NULL) {
   UseMethod("cnt_skeleton")
 }
 
 #' @export
-cnt_skeleton.geos_geometry <- function(
-  input,
-  keep = 0.5,
-  method = c("voronoi", "straight"),
-  anchors = NULL
-) {
+cnt_skeleton.geos_geometry <- function(input, keep = 0.5, anchors = NULL) {
   # Check input arguments
   stopifnot(check_polygons(input))
   stopifnot(check_anchors(input, anchors))
   checkmate::assert_number(keep, lower = 0.05, upper = 5.0)
-  method <- checkmate::matchArg(method, choices = c("voronoi", "straight"))
 
   # Save CRS
   crs <- wk::wk_crs(input)
@@ -149,8 +129,7 @@ cnt_skeleton.geos_geometry <- function(
   pol_skeleton <- cnt_skeleton_geos_all(
     input = input,
     anchors = anchors_geos,
-    keep = keep,
-    method = method
+    keep = keep
   )
 
   wk::wk_crs(pol_skeleton) <- crs
@@ -159,17 +138,11 @@ cnt_skeleton.geos_geometry <- function(
 }
 
 #' @export
-cnt_skeleton.sf <- function(
-  input,
-  keep = 0.5,
-  method = c("voronoi", "straight"),
-  anchors = NULL
-) {
+cnt_skeleton.sf <- function(input, keep = 0.5, anchors = NULL) {
   # Check input arguments
   stopifnot(check_polygons(input))
   stopifnot(check_anchors(input, anchors))
   checkmate::assert_number(keep, lower = 0.05, upper = 5.0)
-  method <- checkmate::matchArg(method, choices = c("voronoi", "straight"))
 
   # Save CRS
   crs <- sf::st_crs(input)
@@ -187,8 +160,7 @@ cnt_skeleton.sf <- function(
   pol_skeleton <- cnt_skeleton_geos_all(
     input = input_geos,
     anchors = anchors_geos,
-    keep = keep,
-    method = method
+    keep = keep
   )
 
   # Transform back to sf
@@ -201,17 +173,11 @@ cnt_skeleton.sf <- function(
 }
 
 #' @export
-cnt_skeleton.sfc <- function(
-  input,
-  keep = 0.5,
-  method = c("voronoi", "straight"),
-  anchors = NULL
-) {
+cnt_skeleton.sfc <- function(input, keep = 0.5, anchors = NULL) {
   # Check input arguments
   stopifnot(check_polygons(input))
   stopifnot(check_anchors(input, anchors))
   checkmate::assert_number(keep, lower = 0.05, upper = 5.0)
-  method <- checkmate::matchArg(method, choices = c("voronoi", "straight"))
 
   # Save CRS
   crs <- sf::st_crs(input)
@@ -227,8 +193,7 @@ cnt_skeleton.sfc <- function(
   pol_skeleton <- cnt_skeleton_geos_all(
     input = input_geos,
     anchors = anchors_geos,
-    keep = keep,
-    method = method
+    keep = keep
   )
 
   # Transform back to sfc
@@ -238,22 +203,13 @@ cnt_skeleton.sfc <- function(
 }
 
 #' @export
-cnt_skeleton.SpatVector <- function(
-  input,
-  keep = 0.5,
-  method = c("voronoi", "straight"),
-  anchors = NULL
-) {
+cnt_skeleton.SpatVector <- function(input, keep = 0.5, anchors = NULL) {
   check_package("terra")
 
   # Check input arguments
   stopifnot(check_polygons(input))
   stopifnot(check_anchors(input, anchors))
   checkmate::assert_number(keep, lower = 0.05, upper = 5.0)
-  method <- checkmate::matchArg(method, choices = c("voronoi", "straight"))
-
-  # Input attributes
-  input_data <- terra::as.data.frame(input)
 
   # Transform to GEOS geometry
   input_geos <- terra_to_geos(input)
@@ -266,8 +222,7 @@ cnt_skeleton.SpatVector <- function(
   pol_skeleton <- cnt_skeleton_geos_all(
     input = input_geos,
     anchors = anchors_geos,
-    keep = keep,
-    method = method
+    keep = keep
   )
 
   # Transform back to SpatVect
@@ -294,14 +249,10 @@ cnt_skeleton.SpatVector <- function(
 # Internal coordinator: unnest parts, prepare the Voronoi domain once per
 # part, generate ordinary skeletons, then attach any validated boundary
 # anchors on that same prepared polygon.
-cnt_skeleton_geos_all <- function(
-  input,
-  anchors = NULL,
-  keep = 0.5,
-  method = c("voronoi", "straight")
-) {
-  method <- checkmate::matchArg(method, choices = c("voronoi", "straight"))
-
+cnt_skeleton_geos_all <- function(input, anchors = NULL, keep = 0.5) {
+  if (!length(input) || anyNA(input) || any(geos::geos_is_empty(input))) {
+    stop("Input must contain non-empty polygons.")
+  }
   input_geom_type <- geos::geos_type(input)
   if (any(input_geom_type == "multipolygon")) {
     input <- geos::geos_unnest(input, keep_multi = FALSE)
@@ -314,40 +265,23 @@ cnt_skeleton_geos_all <- function(
     part_anchor_idx <- membership[[i]]
     part_anchors <- if (length(part_anchor_idx) == 0L) {
       NULL
+    add_boundary_anchors(
+      skeleton = sk,
+      polygon = polygon_i,
+      anchors = part_anchors
+    )
     } else {
       anchors[part_anchor_idx]
     }
 
-    if (method == "voronoi") {
-      protect <- if (!is.null(part_anchors) && keep < 1) {
-        part_anchors
-      } else {
-        NULL
-      }
-      polygon_i <- prepare_polygon_for_skeleton(
-        input[i],
-        keep = keep,
-        protect = protect
-      )
-      sk <- cnt_skeleton_voronoi(polygon_i)
-      if (is.null(part_anchors)) {
-        return(sk)
-      }
-      add_boundary_anchors(
-        skeleton = sk,
-        polygon = polygon_i,
-        anchors = part_anchors
-      )
-    } else {
-      sk <- cnt_skeleton_straight(input[i], keep = keep)
-      if (is.null(part_anchors)) {
-        return(sk)
-      }
-      add_boundary_anchors(
-        skeleton = sk,
-        polygon = input[i],
-        anchors = part_anchors
-      )
+    polygon_i <- prepare_polygon_for_skeleton(
+      input[i],
+      keep = keep,
+      protect = part_anchors
+    )
+    sk <- cnt_skeleton_voronoi(polygon_i)
+    if (is.null(part_anchors)) {
+      return(sk)
     }
   })
 
@@ -379,50 +313,4 @@ cnt_skeleton_voronoi <- function(polygon) {
     geos::geos_unnest(keep_multi = FALSE) |>
     geos::geos_make_collection() |>
     geos::geos_line_merge()
-}
-
-cnt_skeleton_straight <- function(input, keep = 0.5) {
-  check_package("raybevel")
-
-  if (keep > 1) {
-    warning(
-      "Generating a straight skeleton with
-        keep > 1 is not recommended and may take a very long time."
-    )
-  }
-
-  # Simplify or densify or do nothing
-  if (keep == 1) {
-    pol_geos <- input
-  } else if (keep < 1 && keep >= 0.05) {
-    # Simplify
-    pol_geos <- geos_ms_simplify(input, keep = keep)
-  } else if (keep < 0.05) {
-    # Simplify at lower bound, otherwise result
-    # might be poor
-    pol_geos <- geos_ms_simplify(input, keep = 0.05)
-  } else {
-    # Densify
-    pol_geos <- geos_ms_densify(input, keep = keep)
-  }
-
-  # Estimate polygon holes
-  num_rings <- geos::geos_num_interior_rings(pol_geos)
-  stopifnot(!is.null(num_rings))
-
-  if (num_rings == 0) {
-    sk <- raybevel::skeletonize(
-      vertices = geos_to_matrix(pol_geos),
-      return_raw_ss = FALSE
-    )
-  } else {
-    geos_outer <- pol_geos |> get_geos_ring(1) |> geos_to_matrix()
-    geos_inner <- list_geos_inner_rings(pol_geos, num_rings)
-    sk <- raybevel::skeletonize(
-      vertices = geos_outer,
-      holes = geos_inner,
-      return_raw_ss = FALSE
-    )
-  }
-  raybevel_to_geos(sk, crs = wk::wk_crs(input))
 }

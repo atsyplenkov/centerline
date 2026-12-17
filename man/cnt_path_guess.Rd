@@ -21,15 +21,12 @@ whether the \code{geos_geometry} should be returned.}
 \item{...}{
   Arguments passed on to \code{\link{cnt_skeleton}}
   \describe{
-    \item{\code{keep}}{numeric, proportion of points to retain (0.05-5.0; default 0.5).
-See Details.}
-    \item{\code{method}}{character, either \code{"voronoi"} (default) or
-\code{"straight"}, or just the first letter \code{"v"} or \code{"s"}.
+    \item{\code{keep}}{numeric, boundary detail factor (0.05-5.0; default 0.5).
 See Details.}
     \item{\code{anchors}}{\code{NULL} (default) or boundary \code{POINT} geometries of
 the same spatial class and CRS as \code{input}. When supplied, each point
 must lie on exactly one polygon-part boundary (exterior or hole ring). With
-\code{method = "voronoi"} and \code{keep < 1}, accepted anchors are injected
+\code{keep < 1}, accepted anchors are injected
 as exact exterior/hole ring vertices before protected simplification so they
 participate in \code{geos_unique_points()} as Voronoi sites (the achieved
 vertex count may exceed the nominal \code{keep} density). Connector
