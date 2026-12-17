@@ -37,20 +37,8 @@ geom_cnt_label(
 at the top level of the plot. You must supply \code{mapping} if there is no plot
 mapping.}
 
-\item{data}{The data to be displayed in this layer. There are three
-options:
-
-If \code{NULL}, the default, the data is inherited from the plot
-data as specified in the call to \code{\link[ggplot2:ggplot]{ggplot()}}.
-
-A \code{data.frame}, or other object, will override the plot
-data. All objects will be fortified to produce a data frame. See
-\code{\link[ggplot2:fortify]{fortify()}} for which variables will be created.
-
-A \code{function} will be called with a single argument,
-the plot data. The return value must be a \code{data.frame}, and
-will be used as the layer data. A \code{function} can be created
-from a \code{formula} (e.g. \code{~ head(.x, 10)}).}
+\item{data}{An \code{sf} object containing polygons. If \code{NULL}, the layer uses
+the \code{sf} data supplied to \code{\link[ggplot2:ggplot]{ggplot2::ggplot()}}.}
 
 \item{stat}{The statistical transformation to use on the data for this
 layer, either as a \code{ggproto} \code{Geom} subclass or as a string naming the

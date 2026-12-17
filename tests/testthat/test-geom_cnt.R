@@ -117,3 +117,27 @@ test_that("geom_cnt_*() smiplification works with mutiple geometries", {
   expect_s3_class(txt_grobs, "gTree")
   expect_s3_class(lbl_grobs, "gTree")
 })
+
+test_that("geom_cnt() inherits plot data unless the layer supplies its own", {
+  skip_if_not_installed("ggplot2")
+
+  inherited <- ggplot2::ggplot(lake) + geom_cnt(simplify = FALSE)
+  override <- ggplot2::ggplot(shapes) + geom_cnt(data = lake, simplify = FALSE)
+  geometry <- ggplot2::layer_data(inherited)[["geometry"]]
+  expect_s3_class(geometry, "sfc_LINESTRING")
+  expect_identical(ggplot2::layer_data(override)[["geometry"]], geometry)
+})
+
+test_that("centerline labels inherit plot data and aesthetics", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("geomtextpath")
+
+  plot <- ggplot2::ggplot(lake, ggplot2::aes(label = name, colour = fclass))
+  for (layer in list(geom_cnt_text, geom_cnt_label)) {
+    inherited <- ggplot2::layer_data(plot + layer(simplify = FALSE))
+    explicit <- ggplot2::layer_data(plot + layer(data = lake, simplify = FALSE))
+    expect_identical(inherited[["label"]], lake[["name"]])
+    expect_identical(inherited[["colour"]], explicit[["colour"]])
+    expect_identical(inherited[["geometry"]], explicit[["geometry"]])
+  }
+})

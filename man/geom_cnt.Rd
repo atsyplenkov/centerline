@@ -21,8 +21,8 @@ geom_cnt(
 \item{mapping}{Set of aesthetic mappings created by \code{\link[ggplot2:aes]{ggplot2::aes()}}. See
 \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}
 
-\item{data}{The data to be displayed in this layer. See \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}}
-for details.}
+\item{data}{An \code{sf} object containing polygons. If \code{NULL}, the layer uses
+the \code{sf} data supplied to \code{\link[ggplot2:ggplot]{ggplot2::ggplot()}}.}
 
 \item{stat}{The statistical transformation to use on the data for this layer.
 See \code{\link[ggplot2:geom_sf]{ggplot2::geom_sf()}} for details.}

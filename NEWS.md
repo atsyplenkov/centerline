@@ -15,6 +15,8 @@ centerline 0.3.0 (unreleased)
     through the skeleton graph instead of passing an empty path to GEOS.
   * `cnt_path_guess()` ignores disconnected components with fewer than two
     terminals when choosing a route.
+  * `geom_cnt()`, `geom_cnt_text()` and `geom_cnt_label()` can inherit `sf`
+    data from `ggplot()` when `data` is omitted.
 
 ### UPDATES
 

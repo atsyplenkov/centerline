@@ -1,14 +1,23 @@
-plot_centerlines <- function(data, keep, simplify) {
-  checkmate::assert_class(data, "sf")
+centerline_layer_data <- function(data, keep, simplify) {
+  # Capture the layer settings now, even when ggplot supplies data at build time.
+  force(keep)
   checkmate::assert_flag(simplify)
-  paths <- cnt_path_guess(data, keep = keep)
-  if (simplify) {
-    sf::st_geometry(paths) <- paths |>
-      geos::as_geos_geometry() |>
-      geos_ksmooth() |>
-      sf::st_as_sfc()
+  extract <- function(data) {
+    checkmate::assert_class(data, "sf")
+    paths <- cnt_path_guess(data, keep = keep)
+    if (simplify) {
+      sf::st_geometry(paths) <- paths |>
+        geos::as_geos_geometry() |>
+        geos_ksmooth() |>
+        sf::st_as_sfc()
+    }
+    paths
   }
-  paths
+
+  if (is.null(data)) {
+    return(extract)
+  }
+  extract(data)
 }
 
 #' Plot centerline with ggplot2
@@ -19,8 +28,8 @@ plot_centerlines <- function(data, keep, simplify) {
 #' @param mapping Set of aesthetic mappings created by [ggplot2::aes()]. See
 #' [ggplot2::geom_sf()] for details.
 #'
-#' @param data The data to be displayed in this layer. See [ggplot2::geom_sf()]
-#' for details.
+#' @param data An `sf` object containing polygons. If `NULL`, the layer uses
+#' the `sf` data supplied to [ggplot2::ggplot()].
 #'
 #' @param stat The statistical transformation to use on the data for this layer.
 #' See [ggplot2::geom_sf()] for details.
@@ -89,7 +98,7 @@ geom_cnt <- function(
 ) {
   check_package("ggplot2")
 
-  data_centerline <- plot_centerlines(data, keep, simplify)
+  data_centerline <- centerline_layer_data(data, keep, simplify)
 
   ggplot2::geom_sf(
     mapping = mapping,
@@ -113,6 +122,8 @@ geom_cnt <- function(
 #' centerline will be smoothed with [smoothr::smooth_ksmooth()]
 #'
 #' @inheritParams cnt_skeleton
+#' @param data An `sf` object containing polygons. If `NULL`, the layer uses
+#' the `sf` data supplied to [ggplot2::ggplot()].
 #' @inheritParams geomtextpath::geom_textsf
 #'
 #' @details
@@ -203,7 +214,7 @@ geom_cnt_text <- function(
 ) {
   check_package("geomtextpath")
 
-  data_centerline <- plot_centerlines(data, keep, simplify)
+  data_centerline <- centerline_layer_data(data, keep, simplify)
 
   # Call geomtextpath::geom_textsf() with the transformed data
   geomtextpath::geom_textsf(
@@ -236,7 +247,7 @@ geom_cnt_label <- function(
 ) {
   check_package("geomtextpath")
 
-  data_centerline <- plot_centerlines(data, keep, simplify)
+  data_centerline <- centerline_layer_data(data, keep, simplify)
 
   # Call geomtextpath::geom_textsf() with the transformed data
   geomtextpath::geom_labelsf(
