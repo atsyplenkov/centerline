@@ -28,14 +28,8 @@ test_that("two disconnected segments stay disconnected", {
   expect_equal(as.integer(igraph::ecount(g$graph)), 2L)
   expect_equal(sort(skeleton_graph_degree(g)), c(1L, 1L, 1L, 1L))
 
-  from <- skeleton_graph_nearest_nodes(
-    g,
-    geos::as_geos_geometry("POINT(0 0)")
-  )
-  to <- skeleton_graph_nearest_nodes(
-    g,
-    geos::as_geos_geometry("POINT(0 1)")
-  )
+  from <- skeleton_graph_nearest_nodes(g, geos::as_geos_geometry("POINT(0 0)"))
+  to <- skeleton_graph_nearest_nodes(g, geos::as_geos_geometry("POINT(0 1)"))
   epath <- skeleton_graph_paths(g, from, to)[[1]]
   expect_equal(length(epath), 0L)
 })
@@ -116,14 +110,8 @@ test_that("parallel edges keep both geometries and select shorter epath", {
   expect_equal(as.integer(igraph::vcount(g$graph)), 2L)
   expect_equal(sort(g$edges$weight), sort(as.numeric(geos::geos_length(lines))))
 
-  from <- skeleton_graph_nearest_nodes(
-    g,
-    geos::as_geos_geometry("POINT(0 0)")
-  )
-  to <- skeleton_graph_nearest_nodes(
-    g,
-    geos::as_geos_geometry("POINT(1 0)")
-  )
+  from <- skeleton_graph_nearest_nodes(g, geos::as_geos_geometry("POINT(0 0)"))
+  to <- skeleton_graph_nearest_nodes(g, geos::as_geos_geometry("POINT(1 0)"))
   epath <- skeleton_graph_paths(g, from, to)[[1]]
   expect_equal(length(epath), 1L)
 
@@ -161,7 +149,10 @@ test_that("node_points returns stored node geometries", {
 test_that("builder validates grid_size and empty input", {
   lines <- geos::as_geos_geometry("LINESTRING(0 0, 1 0)")
   expect_error(skeleton_graph_build(lines, grid_size = 0), "positive finite")
-  expect_error(skeleton_graph_build(lines, grid_size = c(1, 2)), "positive finite")
+  expect_error(
+    skeleton_graph_build(lines, grid_size = c(1, 2)),
+    "positive finite"
+  )
   expect_error(
     skeleton_graph_build(geos::as_geos_geometry("POINT(0 0)")),
     "line geometries"

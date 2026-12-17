@@ -16,6 +16,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  style:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: posit-dev/setup-air@v1
+        with:
+          version: "0.13.0"
+      - run: air format --check R tests
+      - uses: etiennebacher/setup-jarl@v0.1.1
+        with:
+          version: "0.7.1"
+          src: R tests
+
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
 

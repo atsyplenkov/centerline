@@ -125,20 +125,17 @@ add_boundary_anchors <- function(skeleton, polygon, anchors) {
   # Raw graph remains the connector-target and postcondition authority.
   # Extreme scales fall back to the unrounded node set for analysis only.
   analysis_graph <- tryCatch(
-    skeleton_graph_build(
-      ordinary_skeleton,
-      crs = crs,
-      grid_size = grid_size
-    ),
+    skeleton_graph_build(ordinary_skeleton, crs = crs, grid_size = grid_size),
     error = function(e) raw_graph
   )
 
   analysis_degree <- skeleton_graph_degree(analysis_graph)
   analysis_xy <- cbind(analysis_graph$nodes$x, analysis_graph$nodes$y)
   analysis_node_pts <- skeleton_graph_node_points(analysis_graph)
-  analysis_boundary_dist <- as.numeric(
-    geos::geos_distance(analysis_node_pts, boundary)
-  )
+  analysis_boundary_dist <- as.numeric(geos::geos_distance(
+    analysis_node_pts,
+    boundary
+  ))
 
   analysis_junction_ids <- which(analysis_degree >= 3L)
   raw_junction_ids <- which(raw_degree >= 3L)
@@ -346,9 +343,7 @@ add_boundary_anchors <- function(skeleton, polygon, anchors) {
 
   already_terminal_on_skeleton <- function(anchor) {
     id <- skeleton_graph_nearest_nodes(raw_graph, anchor)
-    if (
-      as.numeric(geos::geos_distance(anchor, raw_node_pts[id])) != 0
-    ) {
+    if (as.numeric(geos::geos_distance(anchor, raw_node_pts[id])) != 0) {
       return(FALSE)
     }
     if (raw_degree[[id]] != 1L) {
@@ -374,9 +369,7 @@ add_boundary_anchors <- function(skeleton, polygon, anchors) {
     # Anchor on a non-terminal skeleton node cannot become a terminal
     # without pruning branches.
     raw_near <- skeleton_graph_nearest_nodes(raw_graph, anchor)
-    if (
-      as.numeric(geos::geos_distance(anchor, raw_node_pts[raw_near])) == 0
-    ) {
+    if (as.numeric(geos::geos_distance(anchor, raw_node_pts[raw_near])) == 0) {
       stop(
         "No valid interior junction connector for anchor ",
         ai,
@@ -567,9 +560,11 @@ add_boundary_anchors <- function(skeleton, polygon, anchors) {
       next
     }
     zero_id <- skeleton_graph_nearest_nodes(aug_graph, anchors[ai])
-    on_node <- as.numeric(
-      geos::geos_distance(anchors[ai], aug_node_pts[zero_id])
-    ) == 0
+    on_node <- as.numeric(geos::geos_distance(
+      anchors[ai],
+      aug_node_pts[zero_id]
+    )) ==
+      0
     if (!on_node || aug_degree[[zero_id]] != 1L) {
       stop(
         "Postcondition failed: anchor ",

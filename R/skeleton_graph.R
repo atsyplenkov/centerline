@@ -2,18 +2,17 @@
 # Undirected weighted graph with edge geometry and node strtree. Used by
 # cnt_path(), cnt_path_guess(), and boundary-anchor topology queries.
 
-skeleton_graph_build <- function(lines, crs = wk::wk_crs(lines), grid_size = NULL) {
+skeleton_graph_build <- function(
+  lines,
+  crs = wk::wk_crs(lines),
+  grid_size = NULL
+) {
   if (!inherits(lines, "geos_geometry")) {
     stop("lines must be a geos_geometry object")
   }
 
   line_types <- geos::geos_type(lines)
-  if (
-    !all(
-      line_types %in%
-        c("linestring", "multilinestring", "linearring")
-    )
-  ) {
+  if (!all(line_types %in% c("linestring", "multilinestring", "linearring"))) {
     stop("lines must contain only line geometries")
   }
 
@@ -27,11 +26,7 @@ skeleton_graph_build <- function(lines, crs = wk::wk_crs(lines), grid_size = NUL
 
   gs <- NA_real_
   if (!is.null(grid_size)) {
-    if (
-      length(grid_size) != 1L ||
-        !is.finite(grid_size) ||
-        grid_size <= 0
-    ) {
+    if (length(grid_size) != 1L || !is.finite(grid_size) || grid_size <= 0) {
       stop("grid_size must be one positive finite number")
     }
     gs <- as.numeric(grid_size)
@@ -87,10 +82,7 @@ skeleton_graph_build <- function(lines, crs = wk::wk_crs(lines), grid_size = NUL
   node_x <- xs[first_idx]
   node_y <- ys[first_idx]
 
-  graph <- igraph::graph_from_edgelist(
-    cbind(from, to),
-    directed = FALSE
-  )
+  graph <- igraph::graph_from_edgelist(cbind(from, to), directed = FALSE)
   # Ensure isolated-node-free graphs still report full vertex count when
   # edgelist max id equals n_nodes (always true here).
   if (igraph::vcount(graph) < n_nodes) {
@@ -116,18 +108,10 @@ skeleton_graph_build <- function(lines, crs = wk::wk_crs(lines), grid_size = NUL
         geom = node_geom,
         tree = node_tree
       ),
-      edges = list(
-        from = from,
-        to = to,
-        weight = weight,
-        geom = edges
-      ),
+      edges = list(from = from, to = to, weight = weight, geom = edges),
       graph = graph,
       crs = crs,
-      meta = list(
-        noded = TRUE,
-        grid_size = gs
-      )
+      meta = list(noded = TRUE, grid_size = gs)
     ),
     class = "cnt_skeleton_graph"
   )
@@ -162,7 +146,9 @@ skeleton_graph_paths <- function(g, from, to) {
       )
     },
     warning = function(w) {
-      if (grepl("Couldn't reach some vertices", conditionMessage(w), fixed = TRUE)) {
+      if (
+        grepl("Couldn't reach some vertices", conditionMessage(w), fixed = TRUE)
+      ) {
         invokeRestart("muffleWarning")
       }
     }
