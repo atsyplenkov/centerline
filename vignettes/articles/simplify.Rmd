@@ -233,11 +233,11 @@ bench::mark(
 )
 ```
 
-# Why not use %packagename% for simplification?
+# Why not use `rmapshaper` for simplification?
 
 That's a good question. Initially, the `centerline` package was developed with `rmapshaper::ms_simplify()` under the hood by default. I really like the `mapshaper` JavaScript library and its bindings to R because it can preserve topology and keep the overall shape (see the `rmapshaper` [vignette](https://andyteucher.ca/rmapshaper/articles/rmapshaper.html)) while dealing with extremely large geometries. However, it is not as fast as you might imagine, creates an additional package dependency, and there are problems with installation on Linux machines and CRAN checks. So we decided to ditch it.
 
-Instead, we created a `geos`-based function (`centerline:::geos_ms_simplify()`) to mimic the `rmapshaper::ms_simplify()` behavior. It is not yet accessible via export, as it is an internal function used only in `cnt_skeleton()`. It performs approximately 60 times faster (see benchmarks) and produces similar (but not identical) outputs.
+Instead, `cnt_skeleton()` uses an internal function, `centerline:::geos_ms_simplify()`. The two methods interpret `keep` differently. In `rmapshaper`, `keep` specifies the proportion of removable vertices to retain. In `centerline`, `keep` and the spacing between vertices determine the distance tolerance passed to `geos::geos_simplify()`.
 
 ```{r comparison_helpers, include = FALSE}
 library(rmapshaper)
@@ -254,10 +254,19 @@ lake_mapshaper <-
   sf::st_transform(4326)
 ```
 
+At `keep = 0.5`, `rmapshaper` returns `r nrow(sf::st_coordinates(lake_mapshaper))` coordinates and `centerline` returns `r nrow(sf::st_coordinates(lake_geos))` out of the original `r nrow(sf::st_coordinates(lake))`. The benchmark compares running times at the same `keep` value, not at the same output detail.
+
+Both methods start with the original Lake Ōhau geometry in its projected coordinate system and return an `sfc` object. The timings include conversion to GeoJSON and back for `rmapshaper` and to GEOS and back for `centerline`.
+
 ```{r mapshaper_benchmark, eval = TRUE}
+geom <- sf::st_geometry(lake)
+
 bench::mark(
-  rmapshaper = rmapshaper::ms_simplify(lake, keep = 0.5),
-  centerline = centerline:::geos_ms_simplify(lake_geos, keep = 0.5),
+  rmapshaper = rmapshaper::ms_simplify(geom, keep = 0.5),
+  centerline = geom |>
+    geos::as_geos_geometry() |>
+    centerline:::geos_ms_simplify(keep = 0.5) |>
+    sf::st_as_sfc(),
   check = FALSE,
   relative = TRUE,
   iterations = 5L
