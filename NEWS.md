@@ -1,6 +1,10 @@
 centerline 0.3.0 (unreleased)
 =========================
 
+  * In our `sf` [benchmarks](https://centerline.anatolii.nz/articles/benchmarks.html),
+    `cnt_path()` was about 7× faster than in 0.2.5 and `cnt_path_guess()`
+    was 8× faster on 91 polygons.
+
 ### NEW FEATURES
 
   * `geom_cnt()`, `geom_cnt_text()` and `geom_cnt_label()` now accept

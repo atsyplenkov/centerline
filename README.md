@@ -20,6 +20,11 @@ downloads](https://cranlogs.r-pkg.org/badges/centerline)](https://CRAN.R-project
 downloads](http://cranlogs.r-pkg.org/badges/grand-total/centerline)](https://cran.r-project.org/package=centerline)
 <!-- badges: end -->
 
+> **Upgrade to centerline 0.3.0 for faster routing.** In our `sf`
+> [benchmarks](https://centerline.anatolii.nz/articles/benchmarks.html),
+> `cnt_path()` was about 7× faster than in 0.2.5 and `cnt_path_guess()`
+> was 8× faster on 91 polygons. [Install from GitHub](#installation).
+
 The `centerline` R package simplifies the extraction of linear features
 from complex polygons, such as roads or rivers, by computing their
 centerlines (or median-axis) based on skeletons. It uses the super-fast

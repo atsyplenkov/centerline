@@ -1,0 +1,204 @@
+---
+title: "Benchmarks: centerline 0.2.5 vs 0.3.0"
+---
+
+On the bundled `sf` examples, `cnt_path()` took **21 ms instead of 147 ms**
+for one start. With 91 polygons, `cnt_path_guess()` took **0.39 s instead
+of 3.23 s**, including skeleton construction. The biggest gains came from
+routing: 0.3.0 builds the graph directly with igraph.
+
+All 45 cases returned matching geometries. The main trade-off was R memory
+allocation on the 91-polygon batch: 0.3.0 allocated 35% more end-to-end
+and 37% more with supplied skeletons. In both cases the number of garbage
+collections fell from 48 to 12 across eight timed calls.
+
+## Reading the tables
+
+Times are **median milliseconds (25th–75th percentile)**. The ratio is
+0.3.0 time divided by 0.2.5 time, so smaller is faster. `n` is the number
+of timed calls per version. The last column gives median R allocations per
+call in KiB, **0.2.5 / 0.3.0**. It excludes native GEOS and igraph memory.
+
+- **Path** calls `cnt_path()` with one or two starts and a common end.
+- **Guess** calls `cnt_path_guess()` with the same precomputed skeletons
+  in both versions. **Full** calls it with skeleton construction included.
+  These are independent timings, so their medians need not add up.
+- **Skeleton** calls `cnt_skeleton()`. All cases use the default Voronoi
+  algorithm with `keep = 1` unless specified.
+
+## sf
+
+| Case | n | 0.2.5 (ms) | 0.3.0 (ms) | Ratio | KiB |
+|:-----|--:|-----------:|-----------:|------:|----:|
+| Polygon: path, 1 start | 32 | 146.8 (143.8–159.3) | 21.1 (20.4–28.2) | 0.144 | 4584 / 2246 |
+| Polygon: path, 2 starts | 32 | 157.5 (149.2–163.3) | 21.7 (21.3–29.7) | 0.138 | 4588 / 2249 |
+| Polygon: skeleton, keep = 0.5 | 32 | 13.4 (12.9–16.6) | 11.5 (11.2–15.0) | 0.862 | 59 / 59 |
+| Polygon: skeleton | 32 | 158.1 (152.0–207.4) | 146.1 (142.7–185.9) | 0.925 | 431 / 431 |
+| Polygon: skeleton, keep = 2 | 32 | 358.6 (328.8–406.6) | 317.0 (313.1–362.7) | 0.884 | 1138 / 1138 |
+| Polygon: guess | 24 | 549.6 (537.1–566.2) | 386.7 (383.3–516.4) | 0.704 | 12009 / 2741 |
+| Polygon: full | 24 | 675.0 (656.2–698.6) | 574.2 (569.2–788.6) | 0.851 | 12416 / 3170 |
+| Shape 89: skeleton | 32 | 12.6 (12.0–19.1) | 11.6 (11.4–17.2) | 0.926 | 62 / 62 |
+| Shape 89: guess | 24 | 60.3 (57.4–66.9) | 10.4 (10.1–12.2) | 0.172 | 1283 / 391 |
+| Shape 89: full | 24 | 71.1 (66.5–94.3) | 22.6 (20.6–26.1) | 0.317 | 1340 / 451 |
+| Lake: skeleton | 32 | 60.7 (59.1–62.8) | 59.6 (56.6–71.7) | 0.982 | 284 / 284 |
+| Lake: guess | 24 | 263.2 (261.1–272.7) | 157.2 (153.3–218.1) | 0.597 | 14545 / 1702 |
+| Lake: full | 24 | 319.3 (314.7–327.2) | 226.2 (223.9–305.0) | 0.708 | 14812 / 1984 |
+| Eight parts: skeleton | 32 | 148.8 (143.3–157.3) | 144.8 (140.6–214.6) | 0.973 | 627 / 627 |
+| Eight parts: guess | 12 | 1118.3 (1072.8–1139.1) | 704.8 (695.2–875.3) | 0.630 | 26024 / 4123 |
+| Eight parts: full | 12 | 1211.9 (1142.1–1270.1) | 934.1 (901.3–1024.9) | 0.771 | 26617 / 4747 |
+| 91 shapes: skeleton | 32 | 132.6 (130.3–142.6) | 138.4 (132.7–157.2) | 1.044 | 326 / 330 |
+| 91 shapes: guess | 8 | 3444.7 (3223.5–4274.6) | 262.6 (257.9–316.5) | 0.076 | 4885 / 6689 |
+| 91 shapes: full | 8 | 3231.1 (3107.9–4558.6) | 392.1 (383.4–451.6) | 0.121 | 5185 / 7002 |
+
+## geos_geometry
+
+| Case | n | 0.2.5 (ms) | 0.3.0 (ms) | Ratio | KiB |
+|:-----|--:|-----------:|-----------:|------:|----:|
+| Polygon: path, 1 start | 32 | 123.0 (111.4–175.2) | 18.5 (17.8–23.3) | 0.151 | 4659 / 2243 |
+| Polygon: path, 2 starts | 32 | 124.0 (112.1–215.2) | 19.4 (18.0–24.3) | 0.156 | 4662 / 2245 |
+| Polygon: skeleton, keep = 0.5 | 32 | 10.6 (9.7–15.2) | 9.4 (9.2–12.8) | 0.893 | 55 / 55 |
+| Polygon: skeleton | 32 | 156.4 (135.9–221.2) | 146.9 (140.9–197.8) | 0.940 | 408 / 408 |
+| Polygon: skeleton, keep = 2 | 32 | 342.2 (300.7–440.4) | 339.6 (312.8–448.3) | 0.993 | 1078 / 1078 |
+| Polygon: guess | 24 | 538.8 (504.2–721.6) | 365.3 (361.8–466.2) | 0.678 | 12006 / 2738 |
+| Polygon: full | 24 | 692.8 (678.7–792.0) | 573.6 (568.3–680.2) | 0.828 | 12414 / 3146 |
+| Shape 89: skeleton | 32 | 10.0 (9.6–13.7) | 10.5 (10.4–14.0) | 1.057 | 58 / 58 |
+| Shape 89: guess | 24 | 52.0 (49.9–76.6) | 8.5 (8.4–9.7) | 0.164 | 1280 / 388 |
+| Shape 89: full | 24 | 67.7 (58.5–100.5) | 18.6 (17.6–24.2) | 0.275 | 1339 / 446 |
+| Lake: skeleton | 32 | 59.0 (55.5–68.3) | 56.7 (54.1–77.3) | 0.962 | 268 / 268 |
+| Lake: guess | 24 | 257.2 (250.2–287.8) | 153.2 (149.9–176.9) | 0.596 | 14540 / 1697 |
+| Lake: full | 24 | 310.2 (303.1–365.4) | 222.9 (221.5–230.0) | 0.719 | 14808 / 1966 |
+| Eight parts: skeleton | 32 | 150.4 (138.5–205.7) | 148.5 (140.3–155.0) | 0.987 | 594 / 594 |
+| Eight parts: guess | 12 | 1093.6 (1062.9–1466.6) | 670.1 (659.2–675.5) | 0.613 | 26018 / 4117 |
+| Eight parts: full | 12 | 1312.4 (1309.7–1344.5) | 910.5 (900.3–944.6) | 0.694 | 26612 / 4711 |
+| 91 shapes: skeleton | 32 | 129.8 (127.1–136.5) | 131.4 (128.3–135.5) | 1.013 | 306 / 307 |
+| 91 shapes: guess | 8 | 2909.5 (2878.4–2983.0) | 251.4 (248.6–257.7) | 0.086 | 4870 / 6672 |
+| 91 shapes: full | 8 | 3118.0 (3057.4–3244.7) | 422.5 (393.0–552.3) | 0.135 | 5171 / 6969 |
+
+## sfc
+
+| Case | n | 0.2.5 (ms) | 0.3.0 (ms) | Ratio | KiB |
+|:-----|--:|-----------:|-----------:|------:|----:|
+| Polygon: path, 1 start | 32 | 148.9 (141.6–208.5) | 24.7 (19.0–33.6) | 0.166 | 4443 / 2246 |
+| Polygon: path, 2 starts | 32 | 139.8 (137.1–161.8) | 23.6 (19.5–40.7) | 0.169 | 4447 / 2249 |
+| Polygon: skeleton, keep = 0.5 | 32 | 11.5 (11.1–12.1) | 11.4 (10.3–15.3) | 0.996 | 59 / 59 |
+| Polygon: skeleton | 32 | 145.2 (142.1–147.8) | 147.9 (143.1–193.2) | 1.019 | 431 / 431 |
+| Polygon: skeleton, keep = 2 | 32 | 322.4 (310.4–338.8) | 340.4 (310.4–454.4) | 1.056 | 1138 / 1138 |
+| Polygon: guess | 24 | 501.6 (489.4–519.6) | 432.2 (381.5–674.3) | 0.862 | 12009 / 2741 |
+| Polygon: full | 24 | 653.0 (646.8–672.1) | 726.0 (570.1–972.4) | 1.112 | 12416 / 3170 |
+
+## How consistent were the results?
+
+The largest apparent slowdown was the full `sfc` case. In two additional
+rounds (12 calls per version), the median was 652 ms for 0.2.5 and 570 ms
+for 0.3.0. The other five cases we repeated also favoured 0.3.0 on rerun.
+The tables retain the original four rounds. Small timing differences,
+especially for skeleton construction, varied between runs.
+
+Across 630 feature comparisons, both the absolute length difference and
+the discrete Hausdorff distance were zero. We also checked feature and part
+counts, spatial classes, CRS, attributes and the orientation of paths towards
+the snapped end point. In a separate test combining `lake` and `lake_island`,
+0.2.5 failed to attach two attribute rows to nine parts. Version 0.3.0
+returned all nine with the correct attributes. That test is excluded above.
+
+## Reproduce the comparison
+
+This page is a static snapshot. Only the manual
+[benchmark script](https://github.com/atsyplenkov/centerline/blob/master/pkgdown/benchmarks.R)
+runs the timings. Allow about 20 minutes for the four rounds on comparable
+hardware. For a quick check, run just the single-start case as shown below.
+
+### Prepare the two versions
+
+We used Linux (Intel Core i7-10875H), R 4.6.2, bench 1.1.4, sf 1.1-4,
+geos 0.2.5, libgeos 3.11.1-3, wk 0.9.5, igraph 2.3.2 and sfnetworks 0.6.6.
+Use the same R library for dependencies of both versions, including
+checkmate and sfnetworks. Start in a full checkout of the centerline
+repository containing this article and the
+[0.3.0 revision](https://github.com/atsyplenkov/centerline/commit/6403586968fbffd133b1fadaf3e4874cf3de5364).
+Run the following blocks in the same Bash session.
+
+```bash
+set -eu
+repo=$(git rev-parse --show-toplevel)
+runner="$repo/pkgdown/benchmarks.R"
+revision=6403586968fbffd133b1fadaf3e4874cf3de5364
+work=$(mktemp -d)
+cd "$work"
+echo "$work"
+mkdir 0.2.5 0.3.0 source
+base=https://cloud.r-project.org/src/contrib
+file=centerline_0.2.5.tar.gz
+curl -fsSLo "$file" "$base/$file" ||
+  curl -fsSLo "$file" "$base/Archive/centerline/$file"
+echo "5c474d70d6ad8f0aa8ffd1f3dc1ae0f2  $file" | md5sum -c -
+git -C "$repo" archive "$revision" | tar -x -C source
+R CMD build source
+for v in 0.2.5 0.3.0; do
+  R CMD INSTALL -l "$v" "centerline_$v.tar.gz"
+done
+cmp 0.2.5/centerline/extdata/example.gpkg 0.3.0/centerline/extdata/example.gpkg
+Rscript --vanilla "$runner" 0.2.5 prepare
+```
+
+The script reads `polygon`, `polygon_points`, `lake`, `lake_island` (eight
+parts), and row 89 and all 91 rows of `shapes` from `example.gpkg`.
+Point 1 is the end; point 2 or points 2 and 3 are the starts. The preparation
+step saves 0.2.5 skeletons as WKB with their CRS in `fixtures.rds`. Both
+versions read those same geometries for the path and guess cases.
+
+### Run the timings
+
+For a quick check, run `Rscript --vanilla "$runner" 0.2.5 smoke '^sf_polygon_one$'`
+and repeat with `0.3.0`. For the complete tables, run the following instead.
+Each process checks its library and version, prepares inputs, warms up each
+case once, then calls `bench::mark()` with garbage collection included.
+Keep the runs sequential and alternate the order to reduce timing bias.
+
+```bash
+for round in 1 2 3 4; do
+  versions="0.2.5 0.3.0"
+  if (( round % 2 == 0 )); then versions="0.3.0 0.2.5"; fi
+  for v in $versions; do
+    Rscript --vanilla "$runner" "$v" "$round" > "$v-$round.log"
+  done
+done
+```
+
+### Check and summarise the results
+
+Each `.rds` file contains the warm-up result. Pair files by round and case,
+check classes, CRS, attributes and feature and part counts, then compare
+corresponding geometries. Use a tolerance of 0.000001 m for both length
+differences and `sf::st_distance()` with `which = "Hausdorff"` and
+`by_element = TRUE`. For explicit routes, check that each line starts and
+ends at the nearest skeleton nodes in the requested order. Exclude failures
+and unequal workloads from speed comparisons.
+
+Run this in R in the temporary directory. Each CSV row represents a timed
+call. The allocation estimate is measured separately once per case and
+round, then repeated across its rows.
+
+```r
+library(dplyr)
+files <- list.files(pattern = "^0[.][23][.][05]-[1-4]-.*[.]csv$")
+stopifnot(length(files) == 360)
+results <- lapply(files, read.csv) |>
+  bind_rows() |>
+  group_by(label, version) |>
+  summarise(
+    n = n(),
+    median_ms = median(ms),
+    q1 = quantile(ms, 0.25),
+    q3 = quantile(ms, 0.75),
+    median_kib = median(kib),
+    collections = sum(gc),
+    .groups = "drop"
+  )
+write.csv(results, "summary.csv", row.names = FALSE)
+```
+
+Divide the unrounded medians (0.3.0 / 0.2.5) for each case. To repeat the
+follow-up, run 0.3.0 first in round 5 and 0.2.5 first in round 6, passing
+`'sfc_polygon_full|geos_polygon_sk2|geos_small_sk1|sf_batch_sk1|geos_multi_sk1|sfc_polygon_sk2'`
+as the third script argument. Summarise these 24 files separately.
