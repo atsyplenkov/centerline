@@ -1,24 +1,18 @@
 # Polygon simplifications ------------------------------------------------
-# Fast simplification, similiar to {mapshaper} ms_simplify
-geos_ms_simplify <- function(geom, keep) {
-  perimeter_length <- geos::geos_length(geom)
-
-  point_count <- geom |> geos::geos_num_coordinates()
-
-  point_density <- perimeter_length / point_count
-
-  geos::geos_simplify(geom, tolerance = point_density / (keep * 7))
+point_density <- function(geom) {
+  geos::geos_length(geom) / geos::geos_num_coordinates(geom)
 }
 
-# Fast densification, similar behavior to {mapshaper} ms_simplify
+simplify_tolerance <- function(geom, keep) {
+  point_density(geom) / (keep * 7)
+}
+
+geos_ms_simplify <- function(geom, keep) {
+  geos::geos_simplify(geom, tolerance = simplify_tolerance(geom, keep))
+}
+
 geos_ms_densify <- function(geom, keep) {
-  perimeter_length <- geos::geos_length(geom)
-
-  point_count <- geom |> geos::geos_num_coordinates()
-
-  point_density <- perimeter_length / point_count
-
-  geos::geos_densify(geom, tolerance = point_density / (keep))
+  geos::geos_densify(geom, tolerance = point_density(geom) / keep)
 }
 
 geos_ksmooth <- function(input) {
@@ -31,12 +25,8 @@ geos_ksmooth_master <- function(input) {
 
   crs <- wk::wk_crs(input)
 
-  num_coords <- geos::geos_num_coordinates(input)
-  cent_length <- geos::geos_length(input)
-  simpl_tolerance <- cent_length / num_coords
-
   m <- input |>
-    geos::geos_simplify(tolerance = simpl_tolerance) |>
+    geos::geos_simplify(tolerance = point_density(input)) |>
     geos_to_matrix()
 
   m <- smoothr::smooth_ksmooth(m, wrap = FALSE)
