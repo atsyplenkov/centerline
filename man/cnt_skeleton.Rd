@@ -22,8 +22,8 @@ participate in \code{geos_unique_points()} as Voronoi sites (the achieved
 vertex count may exceed the nominal \code{keep} density). Connector
 validation and clipping then use that prepared polygon. With
 \code{keep >= 1}, anchors are not injected and the ordinary no-op or densify
-site set is retained. In all cases anchors are also attached by a direct
-interior connector so they remain explicit degree-one graph terminals.
+site set is retained. Each anchor must be an exact degree-one graph
+terminal in the result. An existing terminal needs no new connector.
 Attribute columns on \code{anchors} are ignored; the returned skeleton still
 inherits polygon attributes exactly as without anchors.}
 }
@@ -80,13 +80,13 @@ the original unnested polygon-part boundary first. For
 injected as exact ring vertices and the polygon is simplified with those
 vertices protected, so Voronoi generation, clipping, coverage tests, and
 connector construction all share one prepared domain. With
-\code{keep >= 1}, anchors attach only by connector.
+\code{keep >= 1}, anchors do not change the Voronoi sites.
 Candidate junctions are scored among the nearest skeleton junctions (by
 planar Euclidean distance and turn angle; use projected coordinates when
 that ranking must be spatially meaningful). A full chord to a pre-existing
-degree-at-least-three junction is preferred; if every such chord crosses
-other skeleton branches, the connector is clipped to the first skeleton hit
-along the same ray (mid-edge T-junction). Calls fail when an anchor is
+degree-at-least-three junction is preferred. Only if no full chord is
+valid does the search try clipping a connector at the first skeleton
+intersection along the ray (mid-edge T-junction). Calls fail when an anchor is
 off-boundary, shared by multiple parts, duplicated, or has no valid
 connector.
 }

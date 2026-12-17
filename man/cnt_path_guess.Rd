@@ -28,8 +28,8 @@ participate in \code{geos_unique_points()} as Voronoi sites (the achieved
 vertex count may exceed the nominal \code{keep} density). Connector
 validation and clipping then use that prepared polygon. With
 \code{keep >= 1}, anchors are not injected and the ordinary no-op or densify
-site set is retained. In all cases anchors are also attached by a direct
-interior connector so they remain explicit degree-one graph terminals.
+site set is retained. Each anchor must be an exact degree-one graph
+terminal in the result. An existing terminal needs no new connector.
 Attribute columns on \code{anchors} are ignored; the returned skeleton still
 inherits polygon attributes exactly as without anchors.}
   }}
