@@ -30,7 +30,8 @@
 #' - If the \code{keep} parameter is below 1, then the [geos::geos_simplify()]
 #' function will be used. So the original input
 #' geometry would be simplified, and the resulting skeleton will be cleaner but
-#' maybe more edgy.
+#' more angular. If simplification collapses a part to an empty polygon,
+#' the original part is used instead.
 #' The current realisation of simplification is similar (*but not identical*)
 #' to \code{rmapshaper::ms_simplify()} one with Douglas-Peuker algorithm.
 #' However, due to \code{geos} superpower, it performs several times faster.
@@ -75,7 +76,8 @@
 #' angewandte Mathematik, 134, 198-287. \doi{10.1515/crll.1908.134.198}
 #'
 #' @return a \code{sf}, \code{sfc}, \code{SpatVector}
-#' or \code{geos_geometry} class object of a \code{MULTILINESTRING} geometry
+#' or \code{geos_geometry} object with one skeleton per polygon part.
+#' Each part inherits the attributes of its source feature.
 #'
 #' @export
 #'
@@ -167,7 +169,7 @@ cnt_skeleton.sf <- function(input, keep = 0.5, anchors = NULL) {
   pol_skeleton_crs <- pol_skeleton |>
     sf::st_as_sf() |>
     sf::st_set_crs(crs) |>
-    cbind(sf::st_drop_geometry(input))
+    cbind(part_attributes(sf::st_drop_geometry(input), input_geos))
 
   pol_skeleton_crs
 }
@@ -225,25 +227,10 @@ cnt_skeleton.SpatVector <- function(input, keep = 0.5, anchors = NULL) {
     keep = keep
   )
 
-  # Transform back to SpatVect
-  pol_skeleton_crs <- geos_to_terra(pol_skeleton)
-
-  if (nrow(input_data) == 0) {
-    return(pol_skeleton_crs)
-  } else if (nrow(input_data) == nrow(pol_skeleton_crs)) {
-    pol_skeleton_crs <- pol_skeleton_crs |> cbind(input_data)
-    return(pol_skeleton_crs)
-  } else if (nrow(input_data) == 1 && nrow(pol_skeleton_crs) > 1) {
-    pol_skeleton_crs <- pol_skeleton_crs |>
-      cbind(input_data[rep(1, nrow(pol_skeleton_crs)), ])
-    return(pol_skeleton_crs)
-  } else {
-    warning(
-      "input and skeleton have different number of rows,
-      returning skeleton without attributes"
-    )
-    return(pol_skeleton_crs)
-  }
+  geos_to_terra(
+    pol_skeleton,
+    part_attributes(terra::as.data.frame(input), input_geos)
+  )
 }
 
 # Internal coordinator: unnest parts, prepare the Voronoi domain once per
@@ -265,11 +252,6 @@ cnt_skeleton_geos_all <- function(input, anchors = NULL, keep = 0.5) {
     part_anchor_idx <- membership[[i]]
     part_anchors <- if (length(part_anchor_idx) == 0L) {
       NULL
-    add_boundary_anchors(
-      skeleton = sk,
-      polygon = polygon_i,
-      anchors = part_anchors
-    )
     } else {
       anchors[part_anchor_idx]
     }
@@ -283,6 +265,11 @@ cnt_skeleton_geos_all <- function(input, anchors = NULL, keep = 0.5) {
     if (is.null(part_anchors)) {
       return(sk)
     }
+    add_boundary_anchors(
+      skeleton = sk,
+      polygon = polygon_i,
+      anchors = part_anchors
+    )
   })
 
   do.call(c, skeletons)
@@ -297,7 +284,11 @@ prepare_polygon_for_skeleton <- function(input, keep = 0.5, protect = NULL) {
   }
   if (keep < 1) {
     if (is.null(protect) || length(protect) == 0L) {
-      return(geos_ms_simplify(input, keep = max(keep, 0.05)))
+      simplified <- geos_ms_simplify(input, keep = keep)
+      if (geos::geos_is_empty(simplified)) {
+        return(input)
+      }
+      return(simplified)
     }
     return(geos_simplify_preserve_points(input, protect, keep))
   }

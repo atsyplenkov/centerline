@@ -2,21 +2,17 @@
 % Please edit documentation in R/cnt_path_guess.R
 \name{cnt_path_guess}
 \alias{cnt_path_guess}
-\title{Guess polygon's centerline}
+\title{Guess a polygon's centerline}
 \usage{
 cnt_path_guess(input, skeleton = NULL, return_geos = FALSE, ...)
 }
 \arguments{
-\item{input}{\code{sf}, \code{sfc} or \code{SpatVector} polygons object}
+\item{input}{An \code{sf}, \code{sfc}, \code{SpatVector} or \code{geos_geometry} polygon object.}
 
-\item{skeleton}{\code{NULL} (default) or \code{\link[=cnt_skeleton]{cnt_skeleton()}} output.
-If \code{NULL} then polygon's skeleton would be estimated in the background
-using specified parameters (see inherit params below). Forwarded
-\code{anchors} from \code{...} apply only when a skeleton is built or
-rebuilt; they are ignored when a valid \code{skeleton} is supplied.}
+\item{skeleton}{\code{NULL} (default) or \code{\link[=cnt_skeleton]{cnt_skeleton()}} output, with one
+skeleton per polygon part in input order and in the same CRS.}
 
-\item{return_geos}{\code{FALSE} (default). A logical flag that controls
-whether the \code{geos_geometry} should be returned.}
+\item{return_geos}{If \code{TRUE}, return a \code{geos_geometry} object.}
 
 \item{...}{
   Arguments passed on to \code{\link{cnt_skeleton}}
@@ -39,17 +35,19 @@ inherits polygon attributes exactly as without anchors.}
   }}
 }
 \value{
-An \code{sf}, \code{sfc} or \code{SpatVector} class
-object of a \code{LINESTRING} geometry
+One \code{LINESTRING} per polygon part, in the same spatial class as
+\code{input} unless \code{return_geos = TRUE}. Each part inherits the attributes of
+its source feature when the output class supports attributes.
 }
 \description{
-This function, as follows from the title, tries to guess
-the polygon centerline by connecting the most distant
-points from each other. First, it finds the point most
-distant from the polygon's centroid, then it searches
-for a second point, which is most distant from the first.
-The line connecting these two points will be the desired
-centerline.
+On each skeleton, select the terminal node with the lowest weighted
+closeness, then follow the shortest path to its most distant reachable
+terminal. This heuristic does not guarantee the graph diameter.
+}
+\details{
+Additional arguments, including \code{anchors}, are only used when
+building a skeleton. A supplied skeleton must have at least two connected
+terminal nodes per part.
 }
 \examples{
 library(sf)
@@ -66,5 +64,4 @@ lake_centerline <- cnt_path_guess(input = lake, keep = 1)
 # Plot
 plot(lake)
 plot(lake_centerline, col = "firebrick", lwd = 2, add = TRUE)
-
 }

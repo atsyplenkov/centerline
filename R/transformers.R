@@ -19,12 +19,15 @@ terra_to_sf <- function(input) {
   }
 }
 
-# Terra to GEOS transformer
+as_centerline_geos <- function(input) {
+  if (inherits(input, "SpatVector")) {
+    return(terra_to_geos(input))
+  }
+  geos::as_geos_geometry(input)
+}
+
 terra_to_geos <- function(input) {
   input |> sf::st_as_sf() |> geos::as_geos_geometry()
-  # input |>
-  #   terra::geom(wkt = TRUE) |>
-  #   geos::as_geos_geometry(crs = sf::st_crs(input))
 }
 
 # GEOS to terra transformer
@@ -34,6 +37,15 @@ geos_to_terra <- function(input, attributes = NULL) {
     result <- cbind(result, attributes)
   }
   result
+}
+
+part_attributes <- function(attributes, polygons) {
+  # GEOS unnests parts in feature order, including mixed polygon types.
+  if (!nrow(attributes)) {
+    return(attributes)
+  }
+  rows <- rep(seq_along(polygons), geos::geos_num_geometries(polygons))
+  attributes[rows, , drop = FALSE]
 }
 
 # geos_geometry polygon to matrix of coordinates

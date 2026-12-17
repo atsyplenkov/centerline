@@ -35,6 +35,49 @@ test_that("cnt_path_guess inherits params", {
   expect_error(cnt_path_guess(polygon, keep = -1))
 })
 
+test_that("single edges are routes and closed loops lack terminals", {
+  polygon <- geos::as_geos_geometry("POLYGON ((0 0,10 0,10 2,0 2,0 0))")
+  edge <- geos::as_geos_geometry("LINESTRING (0 1,10 1)")
+  path <- cnt_path_guess(polygon, edge, return_geos = TRUE)
+  expect_true(geos::geos_equals(path, edge))
+  expect_true(geos::geos_equals(cnt_path_guess(polygon, keep = 0.05), edge))
+  expect_error(
+    cnt_path_guess(polygon, geos::geos_boundary(polygon)),
+    "terminal"
+  )
+  expect_error(cnt_path_guess(polygon, c(edge, edge)), "one skeleton")
+  expect_error(cnt_skeleton(geos::as_geos_geometry("POLYGON EMPTY")), "empty")
+})
+
+test_that("multipart results retain the attributes of each source feature", {
+  polygons <- sf::st_sf(
+    id = c(5L, 7L),
+    geometry = sf::st_as_sfc(
+      c(
+        "MULTIPOLYGON (((0 0,4 0,4 2,0 2,0 0)),((6 0,10 0,10 2,6 2,6 0)))",
+        "POLYGON ((12 0,16 0,16 2,12 2,12 0))"
+      ),
+      crs = 3857
+    )
+  )
+  skeleton <- cnt_skeleton(polygons)
+  ids <- c(5L, 5L, 7L)
+  expect_identical(skeleton[["id"]], ids)
+  expect_identical(cnt_path_guess(polygons)[["id"]], ids)
+  expect_identical(cnt_path_guess(polygons, skeleton)[["id"]], ids)
+  expect_equal(nrow(cnt_path_guess(polygons[, 0])), 3)
+  wrong_crs <- sf::st_transform(skeleton, 4326)
+  expect_error(cnt_path_guess(polygons, wrong_crs), "CRS")
+
+  if (requireNamespace("terra", quietly = TRUE)) {
+    input <- terra::vect(polygons)
+    expect_equal(terra::as.data.frame(cnt_skeleton(input))[["id"]], ids)
+    paths <- cnt_path_guess(input, skeleton)
+    expect_equal(terra::as.data.frame(paths)[["id"]], ids)
+    expect_true(terra::same.crs(input, paths))
+  }
+})
+
 test_that("cnt_path_guess works with 'sf' geometries", {
   polygon <- polygon_sf
   skeleton <- skeleton_sf
@@ -411,7 +454,11 @@ test_that("cnt_path_guess shapes[89] matches graph-migration baseline", {
   )
   if (!equal_exact) {
     equal_rev <- tryCatch(
-      isTRUE(geos::geos_equals_exact(gpath, geos::geos_reverse(base_geom), tol)),
+      isTRUE(geos::geos_equals_exact(
+        gpath,
+        geos::geos_reverse(base_geom),
+        tol
+      )),
       error = function(e) FALSE
     )
     if (!equal_rev) {

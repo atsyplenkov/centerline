@@ -29,7 +29,8 @@ inherits polygon attributes exactly as without anchors.}
 }
 \value{
 a \code{sf}, \code{sfc}, \code{SpatVector}
-or \code{geos_geometry} class object of a \code{MULTILINESTRING} geometry
+or \code{geos_geometry} object with one skeleton per polygon part.
+Each part inherits the attributes of its source feature.
 }
 \description{
 This function generates skeletons of closed polygon objects. Optional
@@ -44,7 +45,8 @@ function will use the original geometry to find the skeleton.
 \item If the \code{keep} parameter is below 1, then the \code{\link[geos:geos_simplify]{geos::geos_simplify()}}
 function will be used. So the original input
 geometry would be simplified, and the resulting skeleton will be cleaner but
-maybe more edgy.
+more angular. If simplification collapses a part to an empty polygon,
+the original part is used instead.
 The current realisation of simplification is similar (\emph{but not identical})
 to \code{rmapshaper::ms_simplify()} one with Douglas-Peuker algorithm.
 However, due to \code{geos} superpower, it performs several times faster.

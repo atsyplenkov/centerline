@@ -1,27 +1,20 @@
-#' Guess polygon's centerline
+#' Guess a polygon's centerline
 #'
-#' @description
-#' This function, as follows from the title, tries to guess
-#' the polygon centerline by connecting the most distant
-#' points from each other. First, it finds the point most
-#' distant from the polygon's centroid, then it searches
-#' for a second point, which is most distant from the first.
-#' The line connecting these two points will be the desired
-#' centerline.
+#' On each skeleton, select the terminal node with the lowest weighted
+#' closeness, then follow the shortest path to its most distant reachable
+#' terminal. This heuristic does not guarantee the graph diameter.
 #'
-#' @param input \code{sf}, \code{sfc} or \code{SpatVector} polygons object
-#' @param skeleton \code{NULL} (default) or [centerline::cnt_skeleton()] output.
-#' If \code{NULL} then polygon's skeleton would be estimated in the background
-#' using specified parameters (see inherit params below). Forwarded
-#' \code{anchors} from \code{...} apply only when a skeleton is built or
-#' rebuilt; they are ignored when a valid \code{skeleton} is supplied.
-#' @param return_geos \code{FALSE} (default). A logical flag that controls
-#' whether the \code{geos_geometry} should be returned.
-#'
-#' @inheritDotParams cnt_skeleton
-#'
-#' @return An \code{sf}, \code{sfc} or \code{SpatVector} class
-#' object of a \code{LINESTRING} geometry
+#' @param input An `sf`, `sfc`, `SpatVector` or `geos_geometry` polygon object.
+#' @param skeleton `NULL` (default) or [cnt_skeleton()] output, with one
+#' skeleton per polygon part in input order and in the same CRS.
+#' @param return_geos If `TRUE`, return a `geos_geometry` object.
+#' @inheritDotParams cnt_skeleton -input
+#' @details Additional arguments, including `anchors`, are only used when
+#' building a skeleton. A supplied skeleton must have at least two connected
+#' terminal nodes per part.
+#' @return One `LINESTRING` per polygon part, in the same spatial class as
+#' `input` unless `return_geos = TRUE`. Each part inherits the attributes of
+#' its source feature when the output class supports attributes.
 #' @export
 #'
 #' @examples
@@ -39,249 +32,103 @@
 #' # Plot
 #' plot(lake)
 #' plot(lake_centerline, col = "firebrick", lwd = 2, add = TRUE)
-#'
 cnt_path_guess <- function(input, skeleton = NULL, return_geos = FALSE, ...) {
   UseMethod("cnt_path_guess")
 }
 
-#' @export
-cnt_path_guess.geos_geometry <- function(input, skeleton = NULL, ...) {
-  # Check if input is of geometry type 'POLYGON'
-  stopifnot(check_polygons(input))
-  input_geom_type <- get_geom_type(input)
-
-  # Save CRS
-  crs <- wk::wk_crs(input)
-
-  # Find skeleton
-  if (base::is.null(skeleton)) {
-    skeleton_geos <- cnt_skeleton(input = input, ...)
-  } else if (inherits(skeleton, "geos_geometry")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- skeleton
-  } else if (inherits(skeleton, "SpatVector")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- terra_to_geos(skeleton)
-  } else if (inherits(skeleton, "sf") || inherits(skeleton, "sfc")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- geos::as_geos_geometry(skeleton)
-  } else {
+guess_paths <- function(input, skeleton = NULL, return_geos = FALSE, ...) {
+  checkmate::assert_flag(return_geos)
+  if (!is.null(skeleton) && is.na(spatial_container_family(skeleton))) {
     warning("skeleton is not of supported class, rebuilding it...")
-    skeleton_geos <- cnt_skeleton(input = input, ...)
+    skeleton <- NULL
   }
 
-  longest_path_geos <- do.call(c, lapply(skeleton_geos, cnt_path_guess_master))
-
-  # Set CRS
-  wk::wk_crs(longest_path_geos) <- crs
-
-  longest_path_geos
-}
-
-#' @export
-cnt_path_guess.sf <- function(
-  input,
-  skeleton = NULL,
-  return_geos = FALSE,
-  ...
-) {
-  # Check if input is of class 'sf' or 'sfc' and 'POLYGON'
-  stopifnot(check_polygons(input))
-
-  # Save CRS
-  crs <- sf::st_crs(input)
-
-  # Transform to geos_geometry
-  input_geos <- geos::as_geos_geometry(input)
-  input_geom_type <- geos::geos_type(input)
-
-  # Find skeleton
-  if (base::is.null(skeleton)) {
-    skeleton_geos <- cnt_skeleton(input = input, ...) |>
-      geos::as_geos_geometry()
-  } else if (inherits(skeleton, "geos_geometry")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- skeleton
-  } else if (inherits(skeleton, "SpatVector")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- terra_to_geos(skeleton)
-  } else if (inherits(skeleton, "sf") || inherits(skeleton, "sfc")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- geos::as_geos_geometry(skeleton)
+  built <- is.null(skeleton)
+  if (built) {
+    skeleton <- cnt_skeleton(input, ...)
+    lines <- as_centerline_geos(skeleton)
   } else {
-    warning("skeleton is not of supported class, rebuilding it...")
-    skeleton_geos <- cnt_skeleton(input = input, ...) |>
-      geos::as_geos_geometry()
-  }
-
-  # Find the longest path
-  longest_path_geos <- do.call(c, lapply(skeleton_geos, cnt_path_guess_master))
-
-  if (return_geos) {
-    # Return the `geos_geometry` object
-    return(longest_path_geos)
-  } else {
-    # Return the `sf` object
-    longest_path_geos |>
-      sf::st_as_sf() |>
-      sf::st_set_crs(crs) |>
-      cbind(sf::st_drop_geometry(input))
-  }
-}
-
-#' @export
-cnt_path_guess.sfc <- function(
-  input,
-  skeleton = NULL,
-  return_geos = FALSE,
-  ...
-) {
-  # Check if input is of class 'POLYGON'
-  stopifnot(check_polygons(input))
-
-  # Save CRS
-  crs <- sf::st_crs(input)
-
-  # Transform to geos_geometry
-  input_geos <- geos::as_geos_geometry(input)
-  input_geom_type <- geos::geos_type(input)
-
-  # Find skeleton
-  if (base::is.null(skeleton)) {
-    skeleton_geos <- cnt_skeleton(input = input, ...) |>
-      geos::as_geos_geometry()
-  } else if (inherits(skeleton, "geos_geometry")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- skeleton
-  } else if (inherits(skeleton, "SpatVector")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- terra_to_geos(skeleton)
-  } else if (inherits(skeleton, "sf") || inherits(skeleton, "sfc")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- geos::as_geos_geometry(skeleton)
-  } else {
-    warning("skeleton is not of supported class, rebuilding it...")
-    skeleton_geos <- cnt_skeleton(input = input, ...) |>
-      geos::as_geos_geometry()
-  }
-
-  # Find the longest path
-  longest_path_geos <- do.call(c, lapply(skeleton_geos, cnt_path_guess_master))
-
-  if (return_geos) {
-    # Return the `geos_geometry` object
-    return(longest_path_geos)
-  } else {
-    # Return the `sfc` object
-    longest_path_geos |> sf::st_as_sfc() |> sf::st_set_crs(crs)
-  }
-}
-
-#' @export
-cnt_path_guess.SpatVector <- function(
-  input,
-  skeleton = NULL,
-  return_geos = FALSE,
-  ...
-) {
-  # Check if input is of class 'POLYGON'
-  stopifnot(check_polygons(input))
-
-  # Input attributes
-  input_data <- terra::as.data.frame(input)
-
-  # Save CRS
-  crs <- terra::crs(input)
-
-  # Transform to geos_geometry
-  input_geos <- terra_to_geos(input)
-  input_geom_type <- geos::geos_type(input_geos)
-
-  # Find skeleton
-  if (base::is.null(skeleton)) {
-    skeleton_geos <- cnt_skeleton(input = input, ...) |> terra_to_geos()
-  } else if (inherits(skeleton, "geos_geometry")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- skeleton
-  } else if (inherits(skeleton, "SpatVector")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- terra_to_geos(skeleton)
-  } else if (inherits(skeleton, "sf") || inherits(skeleton, "sfc")) {
-    stopifnot(check_lines(skeleton))
-    skeleton_geos <- geos::as_geos_geometry(skeleton)
-  } else {
-    warning("skeleton is not of supported class, rebuilding it...")
-    skeleton_geos <- cnt_skeleton(input = input, ...) |> terra_to_geos()
-  }
-
-  # Find the longest path
-  longest_path_geos <- do.call(c, lapply(skeleton_geos, cnt_path_guess_master))
-
-  if (return_geos) {
-    # Return the `geos_geometry` object
-    return(longest_path_geos)
-  } else {
-    # Return the `SpatVector` object
-    longest_path_geos <- geos_to_terra(longest_path_geos)
-
-    if (nrow(input_data) == 0) {
-      return(longest_path_geos)
-    } else if (nrow(input_data) == nrow(longest_path_geos)) {
-      longest_path_geos <- longest_path_geos |> cbind(input_data)
-      return(longest_path_geos)
-    } else if (nrow(input_data) == 1 && nrow(longest_path_geos) > 1) {
-      longest_path_geos <- longest_path_geos |>
-        cbind(input_data[rep(1, nrow(longest_path_geos)), ])
-      return(longest_path_geos)
-    } else {
-      warning(
-        "input and centerline have different number of rows,
-        returning centerline without attributes"
-      )
-      return(longest_path_geos)
+    check_polygons(input)
+    check_lines(skeleton)
+    lines <- as_centerline_geos(skeleton)
+    polygons <- as_centerline_geos(input)
+    if (
+      !length(polygons) || anyNA(polygons) || any(geos::geos_is_empty(polygons))
+    ) {
+      stop("Input must contain non-empty polygons.")
     }
+    if (!wk::wk_crs_equal(wk::wk_crs(polygons), wk::wk_crs(lines))) {
+      stop("Input and skeleton must use the same CRS.")
+    }
+    counts <- geos::geos_num_geometries(polygons)
+    if (!length(lines) || length(lines) != sum(counts)) {
+      stop("Supply one skeleton per polygon part.")
+    }
+    wk::wk_crs(lines) <- wk::wk_crs(polygons)
   }
+
+  paths <- do.call(c, lapply(lines, cnt_path_guess_master))
+  if (return_geos || inherits(input, "geos_geometry")) {
+    return(paths)
+  }
+  if (inherits(input, "sfc")) {
+    return(sf::st_as_sfc(paths))
+  }
+  # Newly built skeletons already carry attributes in polygon-part order.
+  source <- if (built) skeleton else input
+  attributes <- if (inherits(input, "sf")) {
+    sf::st_drop_geometry(source)
+  } else {
+    terra::as.data.frame(source)
+  }
+  if (!built) {
+    attributes <- part_attributes(attributes, polygons)
+  }
+  if (inherits(input, "sf")) {
+    return(cbind(sf::st_as_sf(paths), attributes))
+  }
+  geos_to_terra(paths, attributes)
 }
+
+#' @export
+cnt_path_guess.geos_geometry <- guess_paths
+
+#' @export
+cnt_path_guess.sf <- guess_paths
+
+#' @export
+cnt_path_guess.sfc <- guess_paths
+
+#' @export
+cnt_path_guess.SpatVector <- guess_paths
 
 cnt_path_guess_master <- function(skeleton_geos) {
-  g <- skeleton_graph_build(skeleton_geos, crs = wk::wk_crs(skeleton_geos))
-
-  # find_outer_nodes expects unnested linework
-  outer_lines <- skeleton_geos
-  if (any(geos::geos_type(outer_lines) == "multilinestring")) {
-    outer_lines <- geos::geos_unnest(outer_lines, keep_multi = FALSE)
+  g <- skeleton_graph_build(skeleton_geos)
+  # Keep end-before-start ordering for ties on symmetric skeletons.
+  endpoints <- c(g$edges$to, g$edges$from)
+  terminal_ids <- endpoints[skeleton_graph_degree(g)[endpoints] == 1L]
+  if (length(terminal_ids) < 2L) {
+    stop("The skeleton needs at least two terminal nodes.")
   }
 
-  # Find border points of skeleton
-  terminal_ids <- find_closest_nodes(g, find_outer_nodes(outer_lines))
-
-  # Find the most distant point from center (lowest closeness).
-  # It will serve as the end point
-  closest_end_points <- terminal_ids[which.min(igraph::closeness(
+  closeness <- igraph::closeness(
     g$graph,
     vids = terminal_ids,
     weights = g$edges$weight
-  ))]
-
-  remaining <- terminal_ids[terminal_ids != closest_end_points]
-  edge_paths <- skeleton_graph_paths(
-    g,
-    from = closest_end_points,
-    to = remaining
   )
-
-  # Filter non-zero multi-edge paths
-  paths_length <- lengths(edge_paths)
-  paths_length_flag <- paths_length > 1L
-  edge_paths_nonzero <- edge_paths[paths_length_flag]
-
-  true_paths_igraph <- vapply(
-    edge_paths_nonzero,
-    function(epath) sum(g$edges$weight[epath]),
-    numeric(1),
-    USE.NAMES = FALSE
+  source <- terminal_ids[which.min(closeness)]
+  # Materialize just the winning route, not every path from the source.
+  distances <- igraph::distances(
+    g$graph,
+    v = source,
+    to = terminal_ids,
+    weights = g$edges$weight
   )
-
-  longest_path_igraph <- which.max(true_paths_igraph)
-  skeleton_graph_path_line(g, edge_paths_nonzero[[longest_path_igraph]])
+  distances[!is.finite(distances)] <- 0
+  if (!any(distances > 0)) {
+    stop("The skeleton needs two connected terminal nodes.")
+  }
+  target <- terminal_ids[which.max(distances)]
+  path <- skeleton_graph_paths(g, from = source, to = target)
+  skeleton_graph_path_line(g, path[[1]])
 }
