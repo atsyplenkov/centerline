@@ -15,6 +15,6 @@ jobs:
 
     steps:
       - name: Get CRAN checks
-        uses: ricochet-rs/cran-checks/check-pkg@2dcf400234106fdd1baa9c75906c86afa44f623d
+        uses: ricochet-rs/cran-checks/check-pkg@e4d999179162291c234c65013a837fff6f0ce67a
         with:
           pkg: centerline
